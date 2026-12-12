@@ -26,7 +26,7 @@ import androidx.compose.runtime.saveable.Saver
 import com.devxrohan.smusic.constants.AppFont
 
 /** SMusic's own fixed brand color — red, matching the "S" in the wordmark. Always used now; dynamic (wallpaper-derived) color is gone entirely. */
-val DefaultThemeColor = Color(0xFFE53935)
+val DefaultThemeColor = Color(0xFF007FFF)
 
 val ColorSaver = Saver<Color, Int>(
     save = { it.toArgb() },
@@ -50,14 +50,8 @@ fun SMusicTheme(
         buildAppTypography(appFont)
     }
 
-    val colorScheme = remember(darkTheme, pureBlack, themeColor, themePresetId) {
-        if (themePresetId != ThemePresets.SMUSIC_DEFAULT.id) {
-            ThemePresets.fromId(themePresetId).toColorScheme()
-        } else {
-            SchemeTonalSpot(Hct.fromInt(themeColor.toArgb()), darkTheme, 0.0)
-                .toColorScheme()
-                .pureBlack(pureBlack, darkTheme)
-        }
+    val colorScheme = remember(themePresetId) {
+        ThemePresets.fromId(themePresetId).toColorScheme()
     }
 
     val motionScheme = if (expressive) {

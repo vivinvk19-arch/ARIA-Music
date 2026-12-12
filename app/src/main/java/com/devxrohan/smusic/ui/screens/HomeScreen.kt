@@ -427,9 +427,9 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .width(160.dp)
                                     .fillMaxHeight()
-                                    .shadow(elevation = 6.dp, shape = MaterialTheme.shapes.large)
-                                    .clip(MaterialTheme.shapes.large)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .shadow(elevation = 10.dp, shape = RoundedCornerShape(22.dp))
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(Color(0xFF11141B))
                                     .combinedClickable(
                                         onClick = {
                                             if (isActive) {
@@ -459,8 +459,8 @@ fun HomeScreen(
                                         .background(
                                             Brush.linearGradient(
                                                 colors = listOf(
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                                                    Color(0xFF007FFF).copy(alpha = 0.28f),
+                                                    Color(0xFFFF3CAC).copy(alpha = 0.12f),
                                                 )
                                             )
                                         ),
@@ -511,7 +511,7 @@ fun HomeScreen(
                                             .padding(10.dp)
                                             .size(28.dp)
                                             .background(
-                                                MaterialTheme.colorScheme.primary,
+                                                Color(0xFF007FFF),
                                                 CircleShape,
                                             ),
                                         contentAlignment = Alignment.Center,
@@ -534,14 +534,14 @@ fun HomeScreen(
                                         text = song!!.title,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color.White,
+                                        color = Color(0xFFF4F0F5),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = song!!.artists.joinToString { it.name },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.7f),
+                                        color = Color(0xFFF4F0F5).copy(alpha = 0.75f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -798,15 +798,15 @@ fun ModernHomeTopBarInline(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "KAEL",
+                    text = "ARIA",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = androidx.compose.ui.graphics.Color(0xFFB56CFF),
+                    color = Color(0xFF007FFF),
                     fontWeight = FontWeight.Black
                 )
                 Text(
                     text = " MUSIC",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = androidx.compose.ui.graphics.Color.White,
+                    color = Color(0xFFFF3CAC),
                     fontWeight = FontWeight.Black
                 )
             }
@@ -833,7 +833,7 @@ fun ModernHomeTopBarInline(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .size(9.dp)
-                                .background(androidx.compose.ui.graphics.Color(0xFFE53935), CircleShape)
+                                .background(Color(0xFFFF3CAC), CircleShape)
                         )
                     }
                 }
@@ -845,11 +845,13 @@ fun ModernHomeTopBarInline(
         }
 
         // SMusic-style greeting card
-        val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when {
+            hour < 5 -> "Good Night 🌙"
             hour < 12 -> "Good Morning ☀️"
             hour < 17 -> "Good Afternoon 🌤️"
-            else -> "Good Evening 🌙"
+            hour < 21 -> "Good Evening 🌆"
+            else -> "Good Night 🌙"
         }
 
         Column(
@@ -861,19 +863,19 @@ fun ModernHomeTopBarInline(
                 .background(
                     androidx.compose.ui.graphics.Brush.linearGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0f)
+                            Color(0xFF007FFF).copy(alpha = 0.18f),
+                            Color(0xFFFF3CAC).copy(alpha = 0.08f)
                         )
                     )
                 )
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)
         ) {
             Text(
-                text = "KAEL MUSIC",
+                text = "ARIA",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = TextUnit(3f, TextUnitType.Sp),
-                color = MaterialTheme.colorScheme.primary
+                color = Color(0xFFFF3CAC)
             )
             Text(
                 text = greeting,

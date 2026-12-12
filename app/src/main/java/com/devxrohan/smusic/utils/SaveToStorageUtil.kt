@@ -19,7 +19,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 
@@ -116,7 +115,7 @@ object SaveToStorageUtil {
     ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val subFolder = playlistName.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(50)
-            val relativeSubPath = if (subFolder.isNotEmpty()) "SMusic/$subFolder" else "SMusic"
+            val relativeSubPath = if (subFolder.isNotEmpty()) "KAEL/$subFolder" else "KAEL"
             var savedCount = 0
             val total = mediaList.size
 
@@ -147,7 +146,7 @@ object SaveToStorageUtil {
     ): Result<String> = saveToFolder(
         context = context,
         mediaMetadata = mediaMetadata,
-        relativeFolder = "SMusic",
+        relativeFolder = "KAEL",
         notificationId = 20000 + (mediaMetadata.id.hashCode() and 0x7FFF),
         subText = null,
     )
@@ -202,95 +201,100 @@ object SaveToStorageUtil {
                 }
                 val body = resp.body ?: throw Exception("Response body is null")
                 val contentLength = body.contentLength()
-                val inputStream = body.byteStream()
-                val outputBuffer = ByteArrayOutputStream(
-                    if (contentLength > 0 && contentLength < Int.MAX_VALUE) contentLength.toInt() else 1024 * 1024
-                )
-
-                val buffer = ByteArray(8192)
-                var bytesRead: Int
-                var totalBytesRead = 0L
-                var lastUpdateMs = 0L
-
-                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                    outputBuffer.write(buffer, 0, bytesRead)
-                    totalBytesRead += bytesRead
-
-                    val now = System.currentTimeMillis()
-                    if (contentLength > 0 && (now - lastUpdateMs >= 200 || totalBytesRead == contentLength)) {
-                        lastUpdateMs = now
-                        val percent = ((totalBytesRead * 100) / contentLength).toInt().coerceIn(0, 100)
-                        showProgressNotification(
-                            context = context,
-                            notificationId = notificationId,
-                            title = mediaMetadata.title,
-                            progress = percent,
-                            subText = subText,
-                        )
-                    }
-                }
-
-                val audioBytes = outputBuffer.toByteArray()
-                Timber.tag(TAG).d("Downloaded ${audioBytes.size} bytes for $fileName")
-
-                // 5. Write to Music folder
                 val mimeType = when (extension) {
                     "opus" -> "audio/ogg"
                     "m4a" -> "audio/mp4"
                     else -> "audio/mpeg"
                 }
 
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    // Android 10+ use MediaStore (scoped storage)
-                    val contentValues = ContentValues().apply {
-                        put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
-                        put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
-                        put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$relativeFolder")
-                        put(MediaStore.Audio.Media.TITLE, mediaMetadata.title)
-                        put(MediaStore.Audio.Media.ARTIST, artistName)
-                        mediaMetadata.album?.title?.let {
-                            put(MediaStore.Audio.Media.ALBUM, it)
+                val resolver = context.contentResolver
+                var mediaUri: android.net.Uri? = null
+                var legacyFile: File? = null
+                var totalBytesRead = 0L
+                var lastUpdateMs = 0L
+                val buffer = ByteArray(8192)
+
+                try {
+                    val outputStream = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+                            put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
+                            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$relativeFolder")
+                            put(MediaStore.Audio.Media.TITLE, mediaMetadata.title)
+                            put(MediaStore.Audio.Media.ARTIST, artistName)
+                            mediaMetadata.album?.title?.let {
+                                put(MediaStore.Audio.Media.ALBUM, it)
+                            }
+                            put(MediaStore.Audio.Media.DURATION, mediaMetadata.duration * 1000L)
+                            put(MediaStore.Audio.Media.IS_PENDING, 1)
                         }
-                        put(MediaStore.Audio.Media.DURATION, mediaMetadata.duration * 1000L)
-                        put(MediaStore.Audio.Media.IS_PENDING, 1)
+                        mediaUri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                            ?: throw Exception("Failed to create Music folder entry")
+                        resolver.openOutputStream(mediaUri!!)
+                            ?: throw Exception("Failed to open output stream")
+                    } else {
+                        val musicDir = File(
+                            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+                            relativeFolder
+                        )
+                        if (!musicDir.exists() && !musicDir.mkdirs()) {
+                            throw Exception("Could not create Music folder")
+                        }
+                        legacyFile = File(musicDir, fileName)
+                        FileOutputStream(legacyFile!!)
                     }
 
-                    val resolver = context.contentResolver
-                    val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, contentValues)
-                        ?: throw Exception("Failed to create MediaStore entry")
+                    outputStream.use { out ->
+                        val input = body.byteStream()
+                        input.use { source ->
+                            while (true) {
+                                val count = source.read(buffer)
+                                if (count == -1) break
+                                out.write(buffer, 0, count)
+                                totalBytesRead += count
 
-                    resolver.openOutputStream(uri)?.use { outputStream ->
-                        outputStream.write(audioBytes)
-                    } ?: throw Exception("Failed to open output stream")
-
-                    // Mark as complete
-                    contentValues.clear()
-                    contentValues.put(MediaStore.Audio.Media.IS_PENDING, 0)
-                    resolver.update(uri, contentValues, null, null)
-
-                    Timber.tag(TAG).d("Saved via MediaStore: $fileName")
-                } else {
-                    // Android 9 and below - direct file write
-                    val musicDir = File(
-                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-                        relativeFolder
-                    )
-                    if (!musicDir.exists()) musicDir.mkdirs()
-
-                    val outputFile = File(musicDir, fileName)
-                    FileOutputStream(outputFile).use { fos ->
-                        fos.write(audioBytes)
+                                val now = System.currentTimeMillis()
+                                if (contentLength > 0 &&
+                                    (now - lastUpdateMs >= 200 || totalBytesRead == contentLength)
+                                ) {
+                                    lastUpdateMs = now
+                                    val percent = ((totalBytesRead * 100) / contentLength)
+                                        .toInt().coerceIn(0, 100)
+                                    showProgressNotification(
+                                        context = context,
+                                        notificationId = notificationId,
+                                        title = mediaMetadata.title,
+                                        progress = percent,
+                                        subText = subText,
+                                    )
+                                }
+                            }
+                        }
                     }
 
-                    // Notify media scanner
-                    MediaScannerConnection.scanFile(
-                        context,
-                        arrayOf(outputFile.absolutePath),
-                        arrayOf(mimeType),
-                        null
-                    )
-
-                    Timber.tag(TAG).d("Saved via direct file write: ${outputFile.absolutePath}")
+                    if (mediaUri != null) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Audio.Media.IS_PENDING, 0)
+                        }
+                        resolver.update(mediaUri!!, values, null, null)
+                        Timber.tag(TAG).d("Saved via MediaStore: $fileName ($totalBytesRead bytes)")
+                    } else {
+                        MediaScannerConnection.scanFile(
+                            context,
+                            arrayOf(legacyFile!!.absolutePath),
+                            arrayOf(mimeType),
+                            null
+                        )
+                        Timber.tag(TAG).d("Saved via direct file write: ${legacyFile!!.absolutePath}")
+                    }
+                } catch (e: Exception) {
+                    mediaUri?.let {
+                        runCatching { resolver.delete(it, null, null) }
+                    }
+                    legacyFile?.let {
+                        runCatching { if (it.exists()) it.delete() }
+                    }
+                    throw e
                 }
             }
 

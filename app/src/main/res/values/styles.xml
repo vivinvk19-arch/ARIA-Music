@@ -8,7 +8,7 @@
 
     <style name="Theme.SMusic.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/smusic_black</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/smusic_logo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/aria_splash</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/smusic_black</item>
         <item name="postSplashScreenTheme">@style/Theme.SMusic</item>
     </style>

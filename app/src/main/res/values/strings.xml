@@ -318,7 +318,7 @@
     <string name="slim">Slim</string>
     <string name="misc">Misc</string>
     <string name="performance">Performance</string>
-    <string name="onboarding_welcome_title">Welcome to SMusic</string>
+    <string name="onboarding_welcome_title">Welcome to ARIA</string>
     <string name="onboarding_welcome_desc">Millions of songs, streamed instantly — free, and without ads getting in your way.</string>
     <string name="onboarding_downloads_title">Take it offline</string>
     <string name="onboarding_downloads_desc">Download any song or playlist and keep listening even without a connection.</string>
@@ -409,7 +409,7 @@
     <string name="auto_skip_next_on_error_desc">Ensure your continuous playback experience</string>
     <string name="stop_music_on_task_clear">Stop music on task clear</string>
     <string name="equalizer">Equalizer</string>
-    <string name="equalizer_in_app_description">Shape the current playback inside SMusic.</string>
+    <string name="equalizer_in_app_description">Shape the current playback inside ARIA.</string>
     <string name="equalizer_unavailable">Equalizer will be available after playback starts.</string>
     <string name="audio_effects">Audio effects</string>
     <string name="display_name">Display name</string>
@@ -482,9 +482,9 @@
 
     <string name="about">About</string>
     <string name="update_notification_channel_name">App updates</string>
-    <string name="update_notification_channel_desc">Notifies you when a new version of SMusic is available</string>
+    <string name="update_notification_channel_desc">Notifies you when a new version of ARIA is available</string>
     <string name="update_notification_title">Update available</string>
-    <string name="update_notification_text">SMusic %1$s is ready to download</string>
+    <string name="update_notification_text">ARIA %1$s is ready to download</string>
     <string name="announcement_notification_channel_name">Announcements</string>
     <string name="announcement_notification_channel_desc">Messages from the developer</string>
     <string name="announcement_default_title">Announcement</string>
@@ -521,13 +521,13 @@
     <string name="feature_updates_desc">Get new features and fixes as soon as they\'re out</string>
     <string name="developer_role">Developer &amp; Designer</string>
     <string name="developer">Developer</string>
-    <string name="developer_bio">Designed and customized by Vivin. Creating a premium music experience with KAEL Music.</string>
+    <string name="developer_bio">Designed and customized by Vivin. Creating a premium music experience with ARIA.</string>
     <string name="view_on_github">View project on GitHub</string>
     <string name="previous_versions">Previous versions</string>
     <string name="no_releases_found">No previous releases found yet.</string>
     <string name="view_changelog_on_github">View this release on GitHub</string>
     <string name="tap_to_know_more">Tap to know more about the developer</string>
-    <string name="about_footer_note">KAEL Music customization by Vivin. Original upstream attribution and open-source licence notices are retained.</string>
+    <string name="about_footer_note">ARIA customization by Vivin. Original upstream attribution and open-source licence notices are retained.</string>
     <string name="app_version">App version</string>
 
     <string name="new_version_available">New version available</string>
@@ -834,7 +834,7 @@
     <string name="search_everything_placeholder">Artists, songs, lyrics, and more</string>
     <string name="continue_with_google">Continue with Google</string>
     <string name="continue_as_guest">Continue as guest</string>
-    <string name="onboarding_terms">By signing up or logging in, I accept the SMusic\nTerms of Service and Privacy Policy</string>
+    <string name="onboarding_terms">By signing up or logging in, I accept the ARIA\nTerms of Service and Privacy Policy</string>
     <string name="uploading_first_backup">Uploading your first backup now.</string>
     <string name="what_should_we_call_you">What should we call you?</string>
     <string name="your_name">Your name</string>

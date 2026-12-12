@@ -4126,11 +4126,9 @@ fun ClassicPlayerScreen(
     val shuffleModeEnabled = playerConnection.player.shuffleModeEnabled
     val repeatMode = playerConnection.player.repeatMode
 
-    val accent by animateColorAsState(
-        targetValue = dominantColor,
-        animationSpec = tween(600),
-        label = "classicAccent"
-    )
+    val accent = Color(0xFFA6B8A0)
+    val ariaRose = Color(0xFFA6B8A0)
+    val ariaPlatinum = Color(0xFFF2F2F0)
 
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var sleepTimerValue by remember { mutableFloatStateOf(30f) }
@@ -4202,15 +4200,7 @@ fun ClassicPlayerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        lerp(Color.Black, accent, 0.5f),
-                        lerp(Color.Black, accent, 0.22f),
-                        Color.Black,
-                    )
-                )
-            )
+            .background(Color(0xFF101114))
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
             .padding(bottom = queueSheetState.collapsedBound)
             .bottomSheetDraggable(bottomSheetState),
@@ -4247,6 +4237,7 @@ fun ClassicPlayerScreen(
                     Text(
                         text = mediaMetadata?.title.orEmpty(),
                         style = MaterialTheme.typography.headlineSmall,
+                        color = ariaPlatinum,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -4259,7 +4250,7 @@ fun ClassicPlayerScreen(
                     Text(
                         text = mediaMetadata?.artists?.joinToString { it.name }.orEmpty(),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = ariaPlatinum.copy(alpha = 0.72f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -4269,7 +4260,7 @@ fun ClassicPlayerScreen(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(if (isLiked) accent else Color.White.copy(alpha = 0.12f))
+                        .background(if (isLiked) ariaRose else Color.White.copy(alpha = 0.12f))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             playerConnection.toggleLike()
@@ -4308,8 +4299,8 @@ fun ClassicPlayerScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(makeTimeString(sliderPosition ?: position), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
-                Text(makeTimeString(duration), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f))
+                Text(makeTimeString(sliderPosition ?: position), style = MaterialTheme.typography.labelMedium, color = Color(0xFFF4F0F5).copy(alpha = 0.7f))
+                Text(makeTimeString(duration), style = MaterialTheme.typography.labelMedium, color = Color(0xFFF4F0F5).copy(alpha = 0.7f))
             }
 
             Spacer(Modifier.height(16.dp))
@@ -4322,7 +4313,7 @@ fun ClassicPlayerScreen(
                 Icon(
                     painter = painterResource(R.drawable.shuffle),
                     contentDescription = null,
-                    tint = if (shuffleModeEnabled) accent else Color.White.copy(alpha = 0.5f),
+                    tint = if (shuffleModeEnabled) ariaRose else Color.White.copy(alpha = 0.5f),
                     modifier = Modifier
                         .size(24.dp)
                         .clickable { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled }
@@ -4366,7 +4357,7 @@ fun ClassicPlayerScreen(
                         }
                     ),
                     contentDescription = null,
-                    tint = if (repeatMode != Player.REPEAT_MODE_OFF) accent else Color.White.copy(alpha = 0.5f),
+                    tint = if (repeatMode != Player.REPEAT_MODE_OFF) ariaRose else Color.White.copy(alpha = 0.5f),
                     modifier = Modifier
                         .size(24.dp)
                         .clickable {
@@ -4385,7 +4376,7 @@ fun ClassicPlayerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .background(Color(0xFF22242A))
                     .padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,

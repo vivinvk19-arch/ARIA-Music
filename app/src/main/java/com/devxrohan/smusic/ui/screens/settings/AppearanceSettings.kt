@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
@@ -52,11 +51,6 @@ fun AppearanceSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
-    val (darkMode, onDarkModeChange) = rememberEnumPreference(
-        DarkModeKey,
-        defaultValue = DarkMode.AUTO
-    )
-
     val (gridItemSize, onGridItemSizeChange) = rememberEnumPreference(
         GridItemsSizeKey,
         defaultValue = GridItemSize.BIG
@@ -90,11 +84,6 @@ fun AppearanceSettings(
         com.devxrohan.smusic.constants.LowDataModeKey,
         defaultValue = false
     )
-
-    val isSystemInDarkTheme = isSystemInDarkTheme()
-    val useDarkTheme = remember(darkMode, isSystemInDarkTheme) {
-        if (darkMode == DarkMode.AUTO) isSystemInDarkTheme else darkMode == DarkMode.ON
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -140,30 +129,6 @@ fun AppearanceSettings(
                         )
                     )
             ) {
-                // Theme Category
-                SettingsGeneralCategory(
-                    title = stringResource(R.string.theme),
-                    items = listOf(
-                        {
-                            EnumListPreference(
-                                title = { Text(stringResource(R.string.dark_theme)) },
-                                icon = { Icon(painterResource(R.drawable.dark_mode), null) },
-                                selectedValue = darkMode,
-                                onValueSelected = onDarkModeChange,
-                                valueText = {
-                                    when (it) {
-                                        DarkMode.ON -> stringResource(R.string.dark_theme_on)
-                                        DarkMode.OFF -> stringResource(R.string.dark_theme_off)
-                                        DarkMode.AUTO -> stringResource(R.string.dark_theme_follow_system)
-                                    }
-                                },
-                            )
-                        }
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
                 Text(
                     text = stringResource(R.string.color_theme),
                     style = MaterialTheme.typography.titleSmall,

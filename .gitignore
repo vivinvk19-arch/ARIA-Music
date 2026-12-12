@@ -31,3 +31,14 @@ captures/
 .externalNativeBuild/
 .cxx/
 local.properties.bak
+
+# ARIA development backups
+*.backup
+*.aria-backup
+*.voice-backup
+*.before-*
+local.properties
+.env
+.env.*
+*.jks
+*.keystore

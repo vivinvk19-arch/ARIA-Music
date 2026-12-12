@@ -121,7 +121,7 @@ fun SongMenu(
     ) { isGranted: Boolean ->
         if (isGranted) {
             Toast.makeText(context, savingToastMsg, Toast.LENGTH_SHORT).show()
-            coroutineScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
                 com.devxrohan.smusic.utils.SaveToStorageUtil
                     .saveToMusicFolder(context, song.toMediaMetadata())
                     .onSuccess {
@@ -623,7 +623,7 @@ fun SongMenu(
 
                     if (hasPermission) {
                         Toast.makeText(context, savingToastMsg, Toast.LENGTH_SHORT).show()
-                        coroutineScope.launch(Dispatchers.IO) {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
                             com.devxrohan.smusic.utils.SaveToStorageUtil
                                 .saveToMusicFolder(context, song.toMediaMetadata())
                                 .onSuccess {

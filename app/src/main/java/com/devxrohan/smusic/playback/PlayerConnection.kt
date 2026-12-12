@@ -422,7 +422,23 @@ class PlayerConnection(
             reportException(e)
         }
     }
+    fun play() {
+        try {
+            player.playWhenReady = true
+        } catch (e: Exception) {
+            Log.e(TAG, "Error starting playback", e)
+            reportException(e)
+        }
+    }
 
+    fun pause() {
+        try {
+            player.playWhenReady = false
+        } catch (e: Exception) {
+            Log.e(TAG, "Error pausing playback", e)
+            reportException(e)
+        }
+    }
     fun togglePlayPause() {
         try {
             val newPlayWhenReady = !player.playWhenReady

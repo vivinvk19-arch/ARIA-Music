@@ -1,3 +1,4 @@
+
 package com.devxrohan.smusic.ui.screens
 
 import androidx.compose.animation.core.animateDpAsState
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -38,107 +40,149 @@ private data class OnboardingPage(
     val isWelcome: Boolean = false,
     val icon: Int = 0,
     val titleRes: Int,
-    val descRes: Int,
+    val descRes: Int
 )
 
 private val onboardingPages = listOf(
-    OnboardingPage(isWelcome = true, titleRes = R.string.onboarding_welcome_title, descRes = R.string.onboarding_welcome_desc),
-    OnboardingPage(icon = R.drawable.download, titleRes = R.string.onboarding_downloads_title, descRes = R.string.onboarding_downloads_desc),
-    OnboardingPage(icon = R.drawable.lyrics, titleRes = R.string.onboarding_lyrics_title, descRes = R.string.onboarding_lyrics_desc),
-    OnboardingPage(icon = R.drawable.palette, titleRes = R.string.onboarding_themes_title, descRes = R.string.onboarding_themes_desc),
+    OnboardingPage(
+        isWelcome = true,
+        titleRes = R.string.onboarding_welcome_title,
+        descRes = R.string.onboarding_welcome_desc
+    ),
+    OnboardingPage(
+        icon = R.drawable.download,
+        titleRes = R.string.onboarding_downloads_title,
+        descRes = R.string.onboarding_downloads_desc
+    ),
+    OnboardingPage(
+        icon = R.drawable.lyrics,
+        titleRes = R.string.onboarding_lyrics_title,
+        descRes = R.string.onboarding_lyrics_desc
+    ),
+    OnboardingPage(
+        icon = R.drawable.palette,
+        titleRes = R.string.onboarding_themes_title,
+        descRes = R.string.onboarding_themes_desc
+    )
 )
+
+private val Sage = Color(0xFFA6B8A0)
+private val Ivory = Color(0xFFF2F2F0)
+private val MutedText = Color(0xFFB4B5B0)
 
 @Composable
 fun OnboardingScreen(onFinished: () -> Unit) {
-    // Surface — not a bare Box+background — is what actually guarantees an
-    // opaque backing surface here. A Dialog's own window can otherwise let
-    // the screen behind it bleed through even when a Box *looks* like it
-    // has a solid background in the preview.
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-    ) {
-    val pagerState = rememberPagerState(pageCount = { onboardingPages.size })
+    val pagerState = rememberPagerState(
+        pageCount = { onboardingPages.size }
+    )
     val scope = rememberCoroutineScope()
-    val isLastPage by remember { derivedStateOf { pagerState.currentPage == onboardingPages.lastIndex } }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                        MaterialTheme.colorScheme.background,
-                    )
-                )
-            )
-    ) {
-        if (!isLastPage) {
-            TextButton(
-                onClick = onFinished,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 24.dp, end = 16.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.skip),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(modifier = Modifier.weight(0.7f))
-
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(3.4f)
-            ) { page ->
-                OnboardingPageContent(onboardingPages[page])
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            PageIndicator(pagerState = pagerState)
-
-            Spacer(modifier = Modifier.height(36.dp))
-
-            Button(
-                onClick = {
-                    if (isLastPage) {
-                        onFinished()
-                    } else {
-                        scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth(0.8f)
-                    .height(56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                )
-            ) {
-                Text(
-                    text = stringResource(if (isLastPage) R.string.get_started else R.string.next),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(0.6f))
+    val isLastPage by remember {
+        derivedStateOf {
+            pagerState.currentPage == onboardingPages.lastIndex
         }
     }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Color(0xFF101114)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF101114),
+                            Color(0xFF171A18),
+                            Color(0xFF101114)
+                        )
+                    )
+                )
+        ) {
+            if (!isLastPage) {
+                TextButton(
+                    onClick = onFinished,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(end = 20.dp, top = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.skip),
+                        color = MutedText,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars)
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(modifier = Modifier.weight(0.8f))
+
+                Text(
+                    text = "A R I A",
+                    color = Sage,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(3.5f)
+                ) { page ->
+                    OnboardingPageContent(onboardingPages[page])
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                PageIndicator(pagerState)
+
+                Spacer(modifier = Modifier.height(38.dp))
+
+                Button(
+                    onClick = {
+                        if (isLastPage) {
+                            onFinished()
+                        } else {
+                            scope.launch {
+                                pagerState.animateScrollToPage(
+                                    pagerState.currentPage + 1
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(58.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Sage,
+                        contentColor = Color(0xFF101114)
+                    )
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isLastPage) R.string.get_started
+                            else R.string.next
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                Spacer(modifier = Modifier.weight(0.7f))
+            }
+        }
     }
 }
 
@@ -147,31 +191,38 @@ private fun OnboardingPageContent(page: OnboardingPage) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 36.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .fillMaxHeight()
+            .padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         if (page.isWelcome) {
-            // The real app icon, not a generic circle — this is the app's
-            // own launcher artwork, already colorful on its own.
-            Image(
-                painter = painterResource(R.mipmap.ic_launcher_foreground),
-                contentDescription = null,
+            Box(
                 modifier = Modifier
-                    .size(140.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(18.dp)
-            )
+                    .size(190.dp)
+                    .clip(RoundedCornerShape(46.dp))
+                    .background(Color(0xFF22242A)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.mipmap.ic_launcher_foreground),
+                    contentDescription = "ARIA Music logo",
+                    modifier = Modifier
+                        .size(142.dp)
+                        .clip(RoundedCornerShape(32.dp))
+                )
+            }
         } else {
             Box(
                 modifier = Modifier
-                    .size(148.dp)
-                    .clip(CircleShape)
+                    .size(184.dp)
+                    .clip(RoundedCornerShape(46.dp))
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
+                                Sage.copy(alpha = 0.20f),
+                                Color(0xFF22242A),
+                                Color(0xFF17191D)
                             )
                         )
                     ),
@@ -179,59 +230,66 @@ private fun OnboardingPageContent(page: OnboardingPage) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(96.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
+                        .size(104.dp)
+                        .clip(RoundedCornerShape(32.dp))
+                        .background(Sage),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(page.icon),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(44.dp)
+                        tint = Color(0xFF101114),
+                        modifier = Modifier.size(46.dp)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(46.dp))
 
         Text(
             text = stringResource(page.titleRes),
+            color = Ivory,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Text(
             text = stringResource(page.descRes),
+            color = MutedText,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
         )
     }
 }
 
 @Composable
 private fun PageIndicator(pagerState: PagerState) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         repeat(onboardingPages.size) { index ->
             val selected = pagerState.currentPage == index
+
             val width by animateDpAsState(
-                targetValue = if (selected) 24.dp else 8.dp,
+                targetValue = if (selected) 26.dp else 7.dp,
                 animationSpec = tween(250),
-                label = "indicatorWidth"
+                label = "ariaIndicator"
             )
+
             Box(
                 modifier = Modifier
-                    .height(8.dp)
+                    .height(7.dp)
                     .width(width)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(CircleShape)
                     .background(
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                        if (selected) Sage
+                        else Color(0xFF51534F)
                     )
             )
         }

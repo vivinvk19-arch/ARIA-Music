@@ -1,7 +1,10 @@
 package com.devxrohan.smusic.ui.screens.library
 
-import android.Manifest
-import android.os.Build
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -30,8 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.core.content.PermissionChecker
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -41,6 +45,8 @@ import com.devxrohan.smusic.LocalPlayerConnection
 import com.devxrohan.smusic.R
 import com.devxrohan.smusic.models.LocalSong
 import com.devxrohan.smusic.viewmodels.LocalSongsViewModel
+import com.devxrohan.smusic.viewmodels.hasLocalAudioAccess
+import com.devxrohan.smusic.viewmodels.localAudioPermission
 
 @Composable
 fun LocalSongsScreen(
@@ -55,29 +61,34 @@ fun LocalSongsScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
 
     // ── Permission state ──────────────────────────────────────────────────────
-    val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.READ_MEDIA_AUDIO
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
-    }
-
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, permission) == PermissionChecker.PERMISSION_GRANTED
-        )
-    }
-    var permissionDeniedPermanently by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val permission = localAudioPermission()
+    var hasPermission by remember(context) { mutableStateOf(context.hasLocalAudioAccess()) }
+    var permissionDenied by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasPermission = granted
-        permissionDeniedPermanently = !granted
-        if (granted) viewModel.loadSongs()
+        hasPermission = granted && context.hasLocalAudioAccess()
+        permissionDenied = !hasPermission
     }
 
-    LaunchedEffect(hasPermission) {
-        if (hasPermission) viewModel.loadSongs()
+    DisposableEffect(lifecycleOwner, context, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasPermission = context.hasLocalAudioAccess()
+                if (hasPermission) permissionDenied = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.setSongAccess(false)
+        }
+    }
+
+    LaunchedEffect(hasPermission, viewModel) {
+        viewModel.setSongAccess(hasPermission)
     }
 
     val listState = rememberLazyListState()
@@ -155,7 +166,7 @@ fun LocalSongsScreen(
             }
 
             // ── Search bar ────────────────────────────────────────────────────
-            if (hasPermission && songs.isNotEmpty() || searchQuery.isNotEmpty()) {
+            if (hasPermission && (songs.isNotEmpty() || searchQuery.isNotEmpty())) {
                 SearchBar(
                     query = searchQuery,
                     onQueryChange = viewModel::onSearchQueryChange,
@@ -170,8 +181,18 @@ fun LocalSongsScreen(
             when {
                 !hasPermission -> {
                     PermissionRequestCard(
-                        denied = permissionDeniedPermanently,
+                        denied = permissionDenied,
                         onRequest = { permissionLauncher.launch(permission) },
+                        onSettings = {
+                            try {
+                                context.startActivity(Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null),
+                                ))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "Open ARIA Music permissions in Android Settings.", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(24.dp)
@@ -372,6 +393,7 @@ private fun SearchBar(
 private fun PermissionRequestCard(
     denied: Boolean,
     onRequest: () -> Unit,
+    onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -406,7 +428,7 @@ private fun PermissionRequestCard(
 
         Text(
             text = if (denied) {
-                "Storage permission was denied. Please enable it in Settings to access local music."
+                "Access was not granted. Try again or allow music access in Android Settings."
             } else {
                 "Allow access to your device's audio files to play local music."
             },
@@ -427,7 +449,10 @@ private fun PermissionRequestCard(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(text = if (denied) "Open Settings" else "Allow Access")
+            Text("Allow Access")
+        }
+        if (denied) {
+            TextButton(onClick = onSettings) { Text("Open Settings") }
         }
     }
 }

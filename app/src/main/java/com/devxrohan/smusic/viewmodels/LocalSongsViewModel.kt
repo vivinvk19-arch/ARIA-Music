@@ -1,22 +1,39 @@
 package com.devxrohan.smusic.viewmodels
 
+import android.Manifest
 import android.app.Application
+import android.content.Context
+import android.content.pm.PackageManager
 import android.content.ContentUris
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.devxrohan.smusic.models.LocalSong
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+internal fun localAudioPermission(): String =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+
+internal fun Context.hasLocalAudioAccess(): Boolean =
+    ContextCompat.checkSelfPermission(this, localAudioPermission()) == PackageManager.PERMISSION_GRANTED
 
 @HiltViewModel
 class LocalSongsViewModel @Inject constructor(
@@ -41,18 +58,44 @@ class LocalSongsViewModel @Inject constructor(
         }
     }
 
-    init {
-        application.contentResolver.registerContentObserver(
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-            true,
-            contentObserver
-        )
+    private var observing = false
+    private var loadJob: Job? = null
+
+    fun setSongAccess(enabled: Boolean) {
+        val context = getApplication<Application>()
+        val allowed = enabled && context.hasLocalAudioAccess()
+        if (!allowed) {
+            loadJob?.cancel()
+            if (observing) {
+                context.contentResolver.unregisterContentObserver(contentObserver)
+                observing = false
+            }
+            _songs.value = emptyList()
+            _filteredSongs.value = emptyList()
+            _isLoading.value = false
+            return
+        }
+        if (!observing) {
+            try {
+                context.contentResolver.registerContentObserver(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, contentObserver,
+                )
+                observing = true
+            } catch (_: SecurityException) {
+                // The media permission may have been revoked after the check.
+                return
+            }
+        }
+        loadSongs()
     }
 
     fun loadSongs() {
-        viewModelScope.launch(Dispatchers.IO) {
+        val context = getApplication<Application>()
+        if (!observing || !context.hasLocalAudioAccess()) return
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch(Dispatchers.IO) {
+            if (!context.hasLocalAudioAccess()) return@launch
             _isLoading.value = true
-            val context = getApplication<Application>()
             val songList = mutableListOf<LocalSong>()
 
             val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
@@ -115,6 +158,11 @@ class LocalSongsViewModel @Inject constructor(
                 e.printStackTrace()
             }
 
+            ensureActive()
+            if (!context.hasLocalAudioAccess()) {
+                _isLoading.value = false
+                return@launch
+            }
             _songs.value = songList
             applyFilter(songList, _searchQuery.value)
             _isLoading.value = false
@@ -139,7 +187,7 @@ class LocalSongsViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        setSongAccess(false)
         super.onCleared()
-        getApplication<Application>().contentResolver.unregisterContentObserver(contentObserver)
     }
 }

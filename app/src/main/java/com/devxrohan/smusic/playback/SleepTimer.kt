@@ -16,6 +16,7 @@ class SleepTimer(
     val player: Player,
 ) : Player.Listener {
     private var sleepTimerJob: Job? = null
+    private var originalVolume: Float? = null
     var triggerTime by mutableStateOf(-1L)
         private set
     var pauseWhenSongEnd by mutableStateOf(false)
@@ -24,24 +25,36 @@ class SleepTimer(
         get() = triggerTime != -1L || pauseWhenSongEnd
 
     fun start(minute: Int) {
-        sleepTimerJob?.cancel()
-        sleepTimerJob = null
+        clear()
         if (minute == -1) {
             pauseWhenSongEnd = true
-        } else {
+        } else if (minute > 0) {
             triggerTime = System.currentTimeMillis() + minute.minutes.inWholeMilliseconds
             sleepTimerJob =
                 scope.launch {
-                    delay(minute.minutes)
+                    delay((minute.minutes.inWholeMilliseconds - 30_000L).coerceAtLeast(0L))
+                    originalVolume = player.volume
+                    val initial = player.volume
+                    repeat(30) { step ->
+                        delay(1000L)
+                        player.volume = initial * (29 - step) / 30f
+                    }
                     player.pause()
+                    restoreVolume()
                     triggerTime = -1L
                 }
         }
     }
 
+    private fun restoreVolume() {
+        originalVolume?.let { player.volume = it }
+        originalVolume = null
+    }
+
     fun clear() {
         sleepTimerJob?.cancel()
         sleepTimerJob = null
+        restoreVolume()
         pauseWhenSongEnd = false
         triggerTime = -1L
     }

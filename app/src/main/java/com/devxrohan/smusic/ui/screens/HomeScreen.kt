@@ -844,6 +844,10 @@ fun ModernHomeTopBarInline(
             }
         }
 
+        androidx.compose.material3.TextButton(onClick = { navController.navigate("aria_intelligence") }, modifier = Modifier.padding(horizontal = 16.dp)) {
+            Text("ARIA Intelligence")
+        }
+
         // SMusic-style greeting card
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val greeting = when {

@@ -23,7 +23,7 @@ val statsApiKey = localProperties.getProperty("stats.api.key") ?: ""
 val statsBaseUrl = localProperties.getProperty("stats.base.url") ?: ""
 val authBaseUrl = localProperties.getProperty("auth.api.base.url") ?: ""
 val updateManifestUrl = localProperties.getProperty("update.manifest.url") ?: ""
-val githubRepo = localProperties.getProperty("github.repo") ?: ""
+val githubRepo = localProperties.getProperty("github.repo") ?: "vivinvk19-arch/ARIA-Music"
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
@@ -44,8 +44,8 @@ android {
         applicationId = "com.devxrohan.smusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "2.0.0-beta.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GOOGLE_API_KEY", googleApiKey.asBuildConfigString())
         buildConfigField("String", "STATS_API_KEY", statsApiKey.asBuildConfigString())

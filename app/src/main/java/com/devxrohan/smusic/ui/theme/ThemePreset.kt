@@ -61,11 +61,13 @@ object ThemePresets {
         secondaryAccent = Color(0xFFA6B8A0)
     )
 
-    val DARK = listOf(SMUSIC_DEFAULT)
+    val AMOLED = dark("aria_amoled", "AMOLED", 0xFF000000, 0xFF000000, 0xFF121212, 0xFF202020, 0xFFB9A5FF)
+    val OCEAN = dark("aria_ocean", "Ocean", 0xFF071521, 0xFF102535, 0xFF193548, 0xFF24495D, 0xFF76D7FF)
+    val DARK = listOf(SMUSIC_DEFAULT, AMOLED, OCEAN)
 
     val LIGHT = emptyList<ThemePreset>()
 
-    val ALL = listOf(SMUSIC_DEFAULT)
+    val ALL = DARK + LIGHT
 
     fun fromId(id: String?): ThemePreset =
         ALL.firstOrNull { it.id == id } ?: SMUSIC_DEFAULT

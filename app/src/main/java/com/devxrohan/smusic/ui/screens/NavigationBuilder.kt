@@ -51,6 +51,12 @@ fun NavGraphBuilder.navigationBuilder(
     playerBottomSheetState: BottomSheetState,
     onSearchClick: () -> Unit,
 ) {
+    composable("aria_wrapped") {
+        com.devxrohan.smusic.aria.AriaWrappedScreen(navController)
+    }
+    composable("aria_intelligence") {
+        com.devxrohan.smusic.aria.AriaAssistantScreen(navController)
+    }
     composable(Screens.Home.route) {
         HomeScreen(navController = navController)
     }

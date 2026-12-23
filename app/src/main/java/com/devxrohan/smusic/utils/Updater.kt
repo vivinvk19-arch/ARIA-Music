@@ -13,10 +13,10 @@ object Updater {
     suspend fun getLatestVersionName(): Result<String> =
         runCatching {
             val response =
-                client.get("https://api.github.com/repos/devxrohan/smusic/releases/latest")
+                client.get("https://api.github.com/repos/vivinvk19-arch/ARIA-Music/releases/latest")
                     .bodyAsText()
             val json = JSONObject(response)
-            val versionName = json.getString("name")
+            val versionName = json.getString("tag_name")
             lastCheckTime = System.currentTimeMillis()
             versionName
         }

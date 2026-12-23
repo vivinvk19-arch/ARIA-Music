@@ -1791,6 +1791,7 @@ class MusicService :
         mediaController = null
         mediaSession.release()
         player.removeListener(this)
+        sleepTimer.clear()
         player.removeListener(sleepTimer)
         player.release()
         super.onDestroy()

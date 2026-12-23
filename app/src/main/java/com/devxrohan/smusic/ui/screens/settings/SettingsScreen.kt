@@ -691,6 +691,20 @@ fun SettingsScreen(
             route = "settings/backup_restore"
         ),
         SettingsCard(
+            title = "ARIA Intelligence",
+            subtitle = "AI, voice & listening stats",
+            iconRes = R.drawable.auto_awesome,
+            iconBg = androidx.compose.ui.graphics.Color(0xFF324F34),
+            route = "aria_intelligence"
+        ),
+        SettingsCard(
+            title = "Sleep timer",
+            subtitle = "Stop playback automatically",
+            iconRes = R.drawable.bedtime,
+            iconBg = androidx.compose.ui.graphics.Color(0xFF3E4C63),
+            route = "aria_sleep_timer"
+        ),
+        SettingsCard(
             title = "About",
             subtitle = "App info, developer",
             iconRes = R.drawable.info,

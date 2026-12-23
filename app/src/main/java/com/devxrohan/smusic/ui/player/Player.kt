@@ -4192,6 +4192,13 @@ fun ClassicPlayerScreen(
                     }) {
                         Text(stringResource(R.string.end_of_song))
                     }
+                    if (sleepTimerEnabled) {
+                        TextButton(onClick = {
+                            playerConnection.service.sleepTimer.clear()
+                            showSleepTimerDialog = false
+                        }) { Text("Cancel active timer") }
+                    }
+                    Text("Volume fades during the final 30 seconds.", style = MaterialTheme.typography.bodySmall)
                 }
             },
         )
@@ -4387,21 +4394,19 @@ fun ClassicPlayerScreen(
                     tint = Color.White,
                     modifier = Modifier.size(20.dp).clickable { onOpenFullscreenLyrics() }
                 )
-                if (sleepTimerEnabled) {
-                    Text(
-                        text = makeTimeString(sleepTimerTimeLeft),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accent,
-                        maxLines = 1,
-                        modifier = Modifier.clickable(onClick = playerConnection.service.sleepTimer::clear)
-                    )
-                } else {
+                TextButton(onClick = { showSleepTimerDialog = true }) {
                     Icon(
                         painter = painterResource(R.drawable.bedtime),
                         contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp).clickable { showSleepTimerDialog = true }
+                        tint = if (sleepTimerEnabled) accent else Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = if (sleepTimerEnabled) makeTimeString(sleepTimerTimeLeft.coerceAtLeast(0L)) else "Timer",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (sleepTimerEnabled) accent else Color.White,
+                        maxLines = 1
                     )
                 }
                 Icon(

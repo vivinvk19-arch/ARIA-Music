@@ -51,6 +51,9 @@ fun NavGraphBuilder.navigationBuilder(
     playerBottomSheetState: BottomSheetState,
     onSearchClick: () -> Unit,
 ) {
+    composable("aria_sleep_timer") {
+        com.devxrohan.smusic.aria.AriaSleepTimerScreen(navController)
+    }
     composable("aria_wrapped") {
         com.devxrohan.smusic.aria.AriaWrappedScreen(navController)
     }

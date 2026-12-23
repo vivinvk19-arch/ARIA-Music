@@ -7,6 +7,8 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
+class AriaAiHttpException(val statusCode: Int) : java.io.IOException("Assistant HTTP $statusCode")
+
 data class AriaAiResult(val reply: String, val queries: List<String>)
 
 object AriaAiClient {
@@ -27,7 +29,8 @@ object AriaAiClient {
                 connection.setFixedLengthStreamingMode(data.size)
                 connection.outputStream.use { it.write(data) }
             }
-            check(connection.responseCode == 200) { "Assistant unavailable" }
+            val code = connection.responseCode
+            if (code != 200) throw AriaAiHttpException(code)
             return connection.inputStream.use { input ->
                 val output = ByteArrayOutputStream()
                 val buffer = ByteArray(4096)

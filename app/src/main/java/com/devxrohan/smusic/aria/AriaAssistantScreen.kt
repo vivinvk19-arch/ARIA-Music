@@ -76,9 +76,23 @@ fun AriaAssistantScreen(nav: NavController) {
                             else -> value
                         }
                         var aiUnavailable = false
+                        var aiError: String? = null
                         val ai = if (verified && endpoint.isNotBlank() && accessToken.isNotBlank()) {
                             try { AriaAiClient.ask(endpoint, accessToken, value) }
                             catch (e: CancellationException) { throw e }
+                            catch (e: AriaAiHttpException) {
+                                aiUnavailable = true
+                                aiError = when (e.statusCode) {
+                                    429 -> "AI quota or rate limit reached."
+                                    401, 403 -> {
+                                        verified = false
+                                        accessToken = ""
+                                        "AI authorization expired. Reconnect in Gemini settings."
+                                    }
+                                    else -> "AI unavailable."
+                                }
+                                null
+                            }
                             catch (_: Exception) { aiUnavailable = true; null }
                         } else null
                         if (ai != null) {
@@ -100,7 +114,7 @@ fun AriaAssistantScreen(nav: NavController) {
                             }
                             aiUnavailable = true
                         }
-                        val fallback = if (aiUnavailable) "AI unavailable or no verified matches. Using regular music search. " else ""
+                        val fallback = if (aiUnavailable) (aiError ?: "AI unavailable or no verified matches.") + " Using regular music search. " else ""
                         if (command is AriaCommand.Playlist || command is AriaCommand.Mood) {
                             preview = catalogSearch(query).distinctBy { it.id }.take(20)
                             playlistTitle = query.ifBlank { "ARIA Mix" }

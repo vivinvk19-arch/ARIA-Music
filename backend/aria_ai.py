@@ -6,6 +6,7 @@ import re
 import threading
 import time
 import urllib.request
+import urllib.error
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -84,9 +85,22 @@ class Handler(BaseHTTPRequestHandler):
                 result = json.loads(raw_response)
             raw = result["candidates"][0]["content"]["parts"][0]["text"]
             parsed = json.loads(raw)
-            candidates = parsed.get("queries", [])
-            queries = [q.strip()[:150] for q in candidates[:8] if isinstance(q, str) and q.strip()] if isinstance(candidates, list) else []
-            self.reply(200, {"reply": str(parsed.get("reply", ""))[:1000], "queries": queries})
+            if not isinstance(parsed, dict) or not isinstance(parsed.get("reply"), str) or not isinstance(parsed.get("queries"), list):
+                return self.reply(502, {"error": "Invalid AI response"})
+            queries = []
+            for candidate in parsed["queries"][:8]:
+                if not isinstance(candidate, str):
+                    continue
+                phrase = candidate.strip()[:150]
+                if not phrase or re.search(r"https?://|www\.", phrase, flags=re.I) or phrase in queries:
+                    continue
+                queries.append(phrase)
+            self.reply(200, {"reply": parsed["reply"][:1000], "queries": queries})
+        except urllib.error.HTTPError as error:
+            # Never forward the provider's body or headers, which may contain private information.
+            status = 429 if error.code == 429 else 502
+            error.close()
+            self.reply(status, {"error": "AI quota unavailable" if status == 429 else "AI unavailable"})
         except Exception:
             self.reply(502, {"error": "AI unavailable"})
 

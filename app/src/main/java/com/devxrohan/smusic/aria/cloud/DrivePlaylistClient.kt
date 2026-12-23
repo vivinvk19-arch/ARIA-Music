@@ -18,6 +18,7 @@ class DrivePlaylistClient(private val token: String) {
         private const val BASE = "https://www.googleapis.com"
     }
     data class Account(val id: String, val label: String)
+    data class BackupVersion(val id: String, val createdTime: String)
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     private fun request(path: String, method: String = "GET", data: ByteArray? = null, type: String? = null): ByteArray {
@@ -65,14 +66,26 @@ class DrivePlaylistClient(private val token: String) {
         request("/upload/drive/v3/files?uploadType=multipart&fields=id", "POST", body, "multipart/related; boundary=$boundary")
         Unit
     }
-    suspend fun latest(expectedOwner: String): PlaylistSnapshot? = withContext(Dispatchers.IO) {
+    /** List immutable snapshots in this account's appDataFolder. No remote files are modified. */
+    suspend fun versions(expectedOwner: String): List<BackupVersion> = withContext(Dispatchers.IO) {
         require(account().id == expectedOwner) { "Google account changed" }
-        val response = JSONObject(request("/drive/v3/files?spaces=appDataFolder&pageSize=1&orderBy=createdTime%20desc&fields=files(id)&q=" +
-            enc("name = '$FILE_NAME'")).toString(Charsets.UTF_8))
+        val response = JSONObject(request("/drive/v3/files?spaces=appDataFolder&pageSize=20&orderBy=createdTime%20desc&fields=files(id,createdTime)&q=" +
+            enc("name = '$FILE_NAME' and trashed = false")).toString(Charsets.UTF_8))
         val list = response.getJSONArray("files")
-        if (list.length() == 0) return@withContext null
-        val fileId = list.getJSONObject(0).getString("id")
-        require(fileId.matches(Regex("[A-Za-z0-9_-]{1,200}")))
-        PlaylistSnapshotPolicy.decode(request("/drive/v3/files/$fileId?alt=media"), expectedOwner)
+        (0 until list.length()).map { index ->
+            val file = list.getJSONObject(index)
+            val id = file.getString("id")
+            require(id.matches(Regex("[A-Za-z0-9_-]{1,200}")))
+            BackupVersion(id, file.optString("createdTime"))
+        }
     }
+
+    suspend fun download(expectedOwner: String, version: BackupVersion): PlaylistSnapshot = withContext(Dispatchers.IO) {
+        require(account().id == expectedOwner) { "Google account changed" }
+        require(version.id.matches(Regex("[A-Za-z0-9_-]{1,200}")))
+        PlaylistSnapshotPolicy.decode(request("/drive/v3/files/${version.id}?alt=media"), expectedOwner)
+    }
+
+    suspend fun latest(expectedOwner: String): PlaylistSnapshot? =
+        versions(expectedOwner).firstOrNull()?.let { download(expectedOwner, it) }
 }

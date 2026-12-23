@@ -33,6 +33,7 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
     var drive by remember { mutableStateOf<DrivePlaylistClient?>(null) }
     var account by remember { mutableStateOf<DrivePlaylistClient.Account?>(null) }
     var preview by remember { mutableStateOf<PlaylistSnapshot?>(null) }
+    var versions by remember { mutableStateOf<List<DrivePlaylistClient.BackupVersion>>(emptyList()) }
     var status by remember { mutableStateOf("Connect your Google account to back up playlist metadata.") }
     var busy by remember { mutableStateOf(false) }
     var confirmUpload by remember { mutableStateOf(false) }
@@ -96,13 +97,32 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
                     busy = true
                     preview = null
                     try {
-                        preview = client.latest(owner)
-                        status = if (preview == null) "No backup found for this Google account." else "Review the latest backup before restoring."
+                        versions = emptyList()
+                        versions = client.versions(owner)
+                        status = if (versions.isEmpty()) "No backup found for this Google account." else "Choose a backup to preview. Up to 20 recent snapshots are listed."
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { status = "Could not read backup. Reconnect Google Drive and retry." }
                     finally { busy = false }
                 }
-            }) { Text("Preview latest backup") }
+            }) { Text("Browse backups") }
+
+            versions.forEachIndexed { index, version ->
+                val label = version.createdTime.takeIf { it.isNotBlank() } ?: "Backup ${index + 1}"
+                OutlinedButton(enabled = !busy, onClick = {
+                    val client = drive ?: return@OutlinedButton
+                    val owner = connected?.id ?: return@OutlinedButton
+                    scope.launch {
+                        busy = true
+                        preview = null
+                        try {
+                            preview = client.download(owner, version)
+                            status = "Review this backup before restoring."
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { status = "Could not verify or read this backup." }
+                        finally { busy = false }
+                    }
+                }) { Text(if (index == 0) "Latest · $label" else label) }
+            }
 
             preview?.let { snapshot ->
                 Text("${snapshot.playlists.size} playlists · ${snapshot.playlists.sumOf { it.tracks.size }} tracks", style = MaterialTheme.typography.titleMedium)
@@ -110,10 +130,13 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
                 if (snapshot.playlists.size > 30) Text("And ${snapshot.playlists.size - 30} more")
                 Text("Existing playlist IDs are skipped. Nothing in your library is deleted or overwritten.")
                 Button(enabled = !busy, onClick = {
+                    val client = drive ?: return@Button
                     if (snapshot.owner != connected?.id) return@Button
                     scope.launch {
                         busy = true
                         try {
+                            // Revalidate the authorized account just before touching the local library.
+                            require(client.account().id == snapshot.owner) { "Google account changed" }
                             val inserted = withContext(Dispatchers.IO) { db.restoreAriaPlaylistSnapshot(snapshot) }
                             preview = null
                             status = "Restored $inserted new playlist(s). Existing playlists were retained."
@@ -124,7 +147,7 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
                 }) { Text("Restore missing playlists") }
             }
             TextButton(enabled = !busy, onClick = {
-                drive = null; account = null; preview = null
+                drive = null; account = null; preview = null; versions = emptyList()
                 status = "Disconnected from this screen. Manage granted permissions in your Google account."
             }) { Text("Disconnect session") }
         }
@@ -156,7 +179,8 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
                             BackupPlaylist(playlist.id, playlist.title.take(500), tracks)
                         }
                         client.upload(PlaylistSnapshot(owner = owner, createdAt = System.currentTimeMillis(), playlists = backups))
-                        status = "Backed up ${backups.size} playlists to Google Drive."
+                        preview = null; versions = emptyList()
+                        status = "Backed up ${backups.size} playlists to Google Drive. Older snapshots are retained."
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) { status = "Backup failed. Check your connection, Google permission or backup size." }
                     finally { busy = false }

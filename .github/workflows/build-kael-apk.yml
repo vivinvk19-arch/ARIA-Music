@@ -31,6 +31,36 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew assembleDebug '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+      - name: Verify debug APK identity and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK not found}}"
+          tools_dir="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$tools_dir/apksigner"
+          test -x "$tools_dir/aapt"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/*.apk)
+          test "${#apks[@]}" -gt 0
+          {
+            echo '### Debug APK verification (not production signing)'
+            echo 'Public certificate fingerprints below are for this specific build. They may differ between CI runs.'
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          for apk in "${apks[@]}"; do
+            badging="$("$tools_dir/aapt" dump badging "$apk")"
+            package_line="$(grep '^package:' <<< "$badging")"
+            grep -q "name='com.devxrohan.smusic.debug'" <<< "$package_line"
+            version="$(sed -n "s/.*versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$package_line")"
+            [[ "$version" =~ ^[0-9]+$ ]]
+            (( version > 3 ))
+            {
+              echo "$package_line"
+              "$tools_dir/apksigner" verify --verbose --print-certs "$apk"
+              sha256sum "$apk"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

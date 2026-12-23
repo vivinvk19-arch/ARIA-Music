@@ -589,7 +589,7 @@ class MainActivity : ComponentActivity() {
                             val onSearch: (String) -> Unit = {
                                 if (it.isNotEmpty()) {
                                     onActiveChange(false)
-                                    navController.navigate("search/${URLEncoder.encode(it, "UTF-8")}")
+                                    navController.navigate("search/${android.net.Uri.encode(it.trim())}")
                                     if (dataStore[PauseSearchHistoryKey] != true) {
                                         database.query {
                                             insert(SearchHistory(query = it))
@@ -673,14 +673,7 @@ class MainActivity : ComponentActivity() {
                             LaunchedEffect(navBackStackEntry) {
                                 if (navBackStackEntry?.destination?.route?.startsWith("search/") == true) {
                                     val query = navBackStackEntry?.arguments?.getString("query") ?: return@LaunchedEffect
-                                    val searchQuery =
-                                        withContext(Dispatchers.IO) {
-                                            if (query.contains("%")) {
-                                                query
-                                            } else {
-                                                URLDecoder.decode(query, "UTF-8")
-                                            }
-                                        }
+                                    val searchQuery = query
                                     onQueryChange(
                                         TextFieldValue(
                                             searchQuery,
@@ -1026,7 +1019,7 @@ class MainActivity : ComponentActivity() {
 
                                                      if (screen.titleId == R.string.explore) {
                                                          if (isDoubleTap) {
-                                                             navController.navigate("search/") {
+                                                             navController.navigate(Screens.Search.route) {
                                                                  launchSingleTop = true
                                                              }
                                                              navigateToExplore = false
@@ -1040,7 +1033,7 @@ class MainActivity : ComponentActivity() {
                                                              }
                                                          }
                                                      } else if (screen.route == com.devxrohan.smusic.ui.screens.Screens.Search.route) {
-                                                         navController.navigate("search/") {
+                                                         navController.navigate(Screens.Search.route) {
                                                              launchSingleTop = true
                                                          }
                                                      } else {
@@ -1183,7 +1176,7 @@ class MainActivity : ComponentActivity() {
                                             latestVersionName = latestVersionName,
                                             playerBottomSheetState = playerBottomSheetState,
                                             onSearchClick = {
-                                                navController.navigate("search/") {
+                                                navController.navigate(Screens.Search.route) {
                                                     launchSingleTop = true
                                                 }
                                             }
@@ -1226,7 +1219,7 @@ class MainActivity : ComponentActivity() {
 
                             LaunchedEffect(shouldShowSearchBar, openSearchImmediately) {
                                 if (shouldShowSearchBar && openSearchImmediately) {
-                                    navController.navigate("search/") {
+                                    navController.navigate(Screens.Search.route) {
                                         launchSingleTop = true
                                     }
                                     openSearchImmediately = false

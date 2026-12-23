@@ -139,6 +139,7 @@ fun OnlineSearchResult(
     }
     var isFieldFocused by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val searchFieldFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val suggestionState by suggestionViewModel.viewState.collectAsState()
 
@@ -151,9 +152,14 @@ fun OnlineSearchResult(
 
     fun submitQueryText(text: String) {
         val newQuery = text.trim()
-        if (newQuery.isEmpty() || newQuery == viewModel.query) return
+        if (newQuery.isEmpty()) return
         keyboardController?.hide()
+        focusManager.clearFocus()
         isFieldFocused = false
+        if (newQuery == viewModel.query) {
+            viewModel.retrySearch()
+            return
+        }
         coroutineScope.launch {
             if (!context.dataStore.get(com.devxrohan.smusic.constants.PauseSearchHistoryKey, false)) {
                 database.transaction {
@@ -203,6 +209,11 @@ fun OnlineSearchResult(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            },
+            leadingIcon = {
+                IconButton(onClick = { submitNewQuery() }, enabled = searchFieldValue.text.isNotBlank()) {
+                    Icon(painterResource(R.drawable.search), contentDescription = stringResource(R.string.search))
+                }
             },
             trailingIcon = {
                 if (searchFieldValue.text.isEmpty()) {
@@ -512,7 +523,14 @@ fun OnlineSearchResult(
             }
         }
 
-        if (viewModel.query.isNotBlank() && (searchFilter == null && searchSummary == null || searchFilter != null && itemsPage == null)) {
+        if (viewModel.searchFailed) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Could not load music results. Check your connection and try again.")
+                    androidx.compose.material3.Button(onClick = { viewModel.retrySearch() }) { Text("Retry") }
+                }
+            }
+        } else if (viewModel.query.isNotBlank() && (searchFilter == null && searchSummary == null || searchFilter != null && itemsPage == null)) {
             item {
                 ShimmerHost {
                     repeat(8) {

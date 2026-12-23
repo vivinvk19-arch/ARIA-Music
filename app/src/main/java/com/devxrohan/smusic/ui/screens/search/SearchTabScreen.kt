@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +14,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import com.devxrohan.smusic.LocalDatabase
+import com.devxrohan.smusic.utils.dataStore
+import com.devxrohan.smusic.utils.get
+import com.devxrohan.smusic.constants.PauseSearchHistoryKey
+import com.devxrohan.smusic.db.entities.SearchHistory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,15 +49,21 @@ fun SearchTabScreen(
 ) {
     var textFieldValue by remember { mutableStateOf(TextFieldValue("")) }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val database = LocalDatabase.current
 
     fun submitSearch(text: String) {
-        if (text.isBlank()) return
-        val encoded = Uri.encode(text)
+        val query = text.trim()
+        if (query.isEmpty()) return
+        val encoded = Uri.encode(query)
+        if (!context.dataStore.get(PauseSearchHistoryKey, false)) {
+            database.transaction { insert(SearchHistory(query = query)) }
+        }
         navController.navigate("search/$encoded")
         keyboardController?.hide()
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
         OutlinedTextField(
             value = textFieldValue,
             onValueChange = {
@@ -60,7 +73,11 @@ fun SearchTabScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             placeholder = { Text(stringResourceCompat(R.string.search)) },
             singleLine = true,
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            leadingIcon = {
+                IconButton(onClick = { submitSearch(textFieldValue.text) }, enabled = textFieldValue.text.isNotBlank()) {
+                    Icon(Icons.Filled.Search, contentDescription = stringResourceCompat(R.string.search))
+                }
+            },
             trailingIcon = {
                 if (textFieldValue.text.isNotEmpty()) {
                     IconButton(onClick = {

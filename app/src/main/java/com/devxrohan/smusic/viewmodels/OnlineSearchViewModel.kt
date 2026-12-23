@@ -29,6 +29,7 @@ import com.devxrohan.smusic.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -39,15 +40,25 @@ constructor(
     @ApplicationContext val context: Context,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    val query = savedStateHandle.get<String>("query")!!
+    val query = savedStateHandle.get<String>("query").orEmpty()
     val filter = MutableStateFlow<YouTube.SearchFilter?>(null)
     var summaryPage by mutableStateOf<SearchSummaryPage?>(null)
     val viewStateMap = mutableStateMapOf<String, ItemsPage?>()
 
+    var searchFailed by mutableStateOf(false)
+        private set
+    private val retry = MutableStateFlow(0)
+
+    fun retrySearch() {
+        retry.value += 1
+    }
+
     init {
         viewModelScope.launch {
+            if (query.isBlank()) return@launch
             val musicProvider = context.dataStore.getSuspend(com.devxrohan.smusic.constants.MusicProviderKey, "YT")
-            filter.collect { filter ->
+            combine(filter, retry) { selected, _ -> selected }.collect { filter ->
+                searchFailed = false
                 if (filter == null) {
                     if (summaryPage == null) {
                         if (musicProvider == "JIOSAAVN") {
@@ -62,6 +73,7 @@ constructor(
                                         )
                                     )
                                 }.onFailure {
+                                    searchFailed = true
                                     reportException(it)
                                 }
                         } else {
@@ -70,6 +82,7 @@ constructor(
                                 .onSuccess {
                                     summaryPage = it.filterExplicit(context.dataStore.getSuspend(HideExplicitKey, false)).filterVideo(context.dataStore.getSuspend(HideVideoKey, false))
                                 }.onFailure {
+                                    searchFailed = true
                                     reportException(it)
                                 }
                         }
@@ -82,7 +95,8 @@ constructor(
                                     .onSuccess { songs ->
                                         viewStateMap[filter.value] = ItemsPage(songs, null)
                                     }.onFailure {
-                                        reportException(it)
+                                        searchFailed = true
+                                    reportException(it)
                                     }
                             } else {
                                 viewStateMap[filter.value] = ItemsPage(emptyList(), null)
@@ -101,6 +115,7 @@ constructor(
                                             result.continuation,
                                         )
                                 }.onFailure {
+                                    searchFailed = true
                                     reportException(it)
                                 }
                         }

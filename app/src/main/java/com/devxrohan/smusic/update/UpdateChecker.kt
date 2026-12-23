@@ -33,8 +33,10 @@ class UpdateChecker @Inject constructor() {
      * that the same as "nothing new to report" everywhere this is used.
      */
     suspend fun checkManifest(): AppManifest? = withContext(Dispatchers.IO) {
+        if (!UpdateTrustPolicy.isHttps(manifestUrl)) return@withContext null
         runCatching {
             val connection = URL(manifestUrl).openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = false
             connection.requestMethod = "GET"
             // A stale CDN/proxy cache serving yesterday's manifest is
             // exactly wrong for this: the whole point is "is there
@@ -58,6 +60,6 @@ class UpdateChecker @Inject constructor() {
      */
     suspend fun checkForUpdate(): UpdateInfo? {
         val info = checkManifest()?.update ?: return null
-        return info.takeIf { it.versionCode > com.devxrohan.smusic.BuildConfig.VERSION_CODE && it.apkUrl.isNotBlank() }
+        return info.takeIf { it.versionCode > com.devxrohan.smusic.BuildConfig.VERSION_CODE && UpdateTrustPolicy.isHttps(it.apkUrl) }
     }
 }

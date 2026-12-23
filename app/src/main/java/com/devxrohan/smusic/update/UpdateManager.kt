@@ -14,6 +14,10 @@ import com.devxrohan.smusic.utils.dataStore
 import com.devxrohan.smusic.utils.getSuspend
 import com.devxrohan.smusic.utils.get
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import androidx.datastore.preferences.core.edit
@@ -106,6 +110,10 @@ class UpdateManager @Inject constructor(
     }
 
     fun startDownload(info: UpdateInfo) {
+        if (!UpdateTrustPolicy.isHttps(info.apkUrl) || info.versionCode <= com.devxrohan.smusic.BuildConfig.VERSION_CODE) {
+            _state.value = UpdateState.Failed(info, "Update source or version is invalid")
+            return
+        }
         val dm = downloadManager ?: run {
             _state.value = UpdateState.Failed(info, "Downloads are disabled on this device")
             return
@@ -189,13 +197,38 @@ class UpdateManager @Inject constructor(
     }
 
     /** Launches the system installer for an APK already sitting on disk. */
+    private var verifyingInstall = false
+
     fun install(apkFile: File) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", apkFile)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val ready = _state.value as? UpdateState.ReadyToInstall ?: return
+        if (ready.apkFile != apkFile || verifyingInstall) return
+        verifyingInstall = true
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                val safeApk = withContext(Dispatchers.IO) {
+                    val privateDir = File(context.cacheDir, "verified-updates").apply { mkdirs() }
+                    val copy = File.createTempFile("verified-", ".apk", privateDir)
+                    try {
+                        apkFile.copyTo(copy, overwrite = true)
+                        check(ApkUpdateVerifier.verify(context, copy, ready.info.versionCode.toLong()))
+                        copy
+                    } catch (e: Exception) {
+                        copy.delete()
+                        throw e
+                    }
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", safeApk)
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(intent)
+            } catch (e: Exception) {
+                _state.value = UpdateState.Failed(ready.info, "Update could not be verified or opened. Check the signing identity and version.")
+            } finally {
+                verifyingInstall = false
+            }
         }
-        context.startActivity(intent)
     }
 
     /** "Later" on the dialog — remembers the choice so a silent check won't re-interrupt with the same version, without ever contacting a server. */

@@ -64,6 +64,25 @@ private fun <T> List<T>.sortedWithCollator(selector: (T) -> String): List<T> {
 
 @Dao
 interface DatabaseDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM playlist WHERE id = :id)")
+    fun ariaPlaylistExists(id: String): Boolean
+
+    @Transaction
+    fun restoreAriaPlaylistSnapshot(snapshot: com.devxrohan.smusic.aria.cloud.PlaylistSnapshot): Int {
+        // The caller has validated the complete snapshot and its OAuth account.
+        var restored = 0
+        for (playlist in snapshot.playlists) {
+            if (ariaPlaylistExists(playlist.id)) continue
+            insert(PlaylistEntity(id = playlist.id, name = playlist.name, bookmarkedAt = LocalDateTime.now()))
+            playlist.tracks.forEachIndexed { index, track ->
+                insert(MediaMetadata(track.id, track.title, track.artists.map { MediaMetadata.Artist(null, it) }, track.duration))
+                insert(PlaylistSongMap(playlistId = playlist.id, songId = track.id, position = index))
+            }
+            restored++
+        }
+        return restored
+    }
+
     @Transaction
     @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY rowId")
     fun songsByRowIdAsc(): Flow<List<Song>>

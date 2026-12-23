@@ -51,6 +51,9 @@ fun NavGraphBuilder.navigationBuilder(
     playerBottomSheetState: BottomSheetState,
     onSearchClick: () -> Unit,
 ) {
+    composable("aria_google_backup") {
+        com.devxrohan.smusic.aria.cloud.GooglePlaylistBackupScreen(navController)
+    }
     composable("aria_sleep_timer") {
         com.devxrohan.smusic.aria.AriaSleepTimerScreen(navController)
     }

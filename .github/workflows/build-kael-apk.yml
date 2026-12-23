@@ -21,10 +21,10 @@ jobs:
           java-version: '21'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Test update trust policy
+      - name: Test update and playlist backup policies
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest --tests 'com.devxrohan.smusic.update.UpdateTrustPolicyTest' '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+          ./gradlew :app:testDebugUnitTest --tests 'com.devxrohan.smusic.update.UpdateTrustPolicyTest' --tests 'com.devxrohan.smusic.aria.cloud.PlaylistSnapshotPolicyTest' '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
       - name: Build debug APK
         run: |
           chmod +x ./gradlew

@@ -11,6 +11,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.devxrohan.smusic.constants.MusicProviderKey
+import com.devxrohan.smusic.utils.dataStore
+import com.devxrohan.smusic.utils.getSuspend
+import com.devxrohan.smusic.jiosaavn.JioSaavnApi
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.devxrohan.smusic.LocalPlayerConnection
@@ -36,9 +41,17 @@ fun AriaAssistantScreen(nav: NavController) {
     var status by remember { mutableStateOf("Ask for music or control playback.") }
     var busy by remember { mutableStateOf(false) }
     var tamil by remember { mutableStateOf(false) }
-    var endpoint by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val endpointPrefs = remember(context) { context.getSharedPreferences("aria_ai_settings", android.content.Context.MODE_PRIVATE) }
+    var endpoint by remember { mutableStateOf(endpointPrefs.getString("endpoint", "").orEmpty()) }
+    var verified by remember { mutableStateOf(false) }
     var accessToken by remember { mutableStateOf("") }
     var showConfig by remember { mutableStateOf(false) }
+    suspend fun catalogSearch(query: String): List<SongItem> {
+        val provider = context.dataStore.getSuspend(MusicProviderKey, "YT")
+        return if (provider == "JIOSAAVN") JioSaavnApi.searchSongs(query).getOrThrow()
+        else YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrThrow().items.filterIsInstance<SongItem>()
+    }
     fun submit(value: String) {
         if (busy || value.isBlank()) return
         val command = AriaCommandParser.parse(value)
@@ -62,26 +75,42 @@ fun AriaAssistantScreen(nav: NavController) {
                             is AriaCommand.Ask -> command.prompt
                             else -> value
                         }
-                        if (endpoint.isNotBlank() && accessToken.isNotBlank() && (command is AriaCommand.Ask || command is AriaCommand.Playlist || command is AriaCommand.Mood || command is AriaCommand.Search)) {
-                            val ai = AriaAiClient.ask(endpoint, accessToken, value)
+                        var aiUnavailable = false
+                        val ai = if (verified && endpoint.isNotBlank() && accessToken.isNotBlank()) {
+                            try { AriaAiClient.ask(endpoint, accessToken, value) }
+                            catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { aiUnavailable = true; null }
+                        } else null
+                        if (ai != null) {
                             val matches = mutableListOf<SongItem>()
                             for (phrase in ai.queries) {
-                                val song = YouTube.search(phrase, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items?.filterIsInstance<SongItem>()?.firstOrNull()
-                                if (song != null) matches.add(song)
+                                try { catalogSearch(phrase).firstOrNull()?.let { matches.add(it) } }
+                                catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { /* A single unavailable result is not a fake track. */ }
                             }
                             preview = matches.distinctBy { it.id }
                             playlistTitle = "ARIA AI Mix"
-                            status = ai.reply.ifBlank { "Review the matching tracks." }
-                        } else if (command is AriaCommand.Playlist || command is AriaCommand.Mood) {
-                            preview = YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrThrow().items.filterIsInstance<SongItem>().distinctBy { it.id }.take(20)
+                            if (preview.isNotEmpty()) {
+                                status = ai.reply.ifBlank { "Review the matching tracks." }
+                                return@launch
+                            }
+                            if (command is AriaCommand.Ask && ai.queries.isEmpty()) {
+                                status = ai.reply.ifBlank { "No music suggestions returned." }
+                                return@launch
+                            }
+                            aiUnavailable = true
+                        }
+                        val fallback = if (aiUnavailable) "AI unavailable or no verified matches. Using regular music search. " else ""
+                        if (command is AriaCommand.Playlist || command is AriaCommand.Mood) {
+                            preview = catalogSearch(query).distinctBy { it.id }.take(20)
                             playlistTitle = query.ifBlank { "ARIA Mix" }
-                            status = if (preview.isEmpty()) "No matching songs found." else "Review your suggested mix below."
+                            status = fallback + if (preview.isEmpty()) "No matching songs found." else "Review your suggested mix below."
                         } else if (command is AriaCommand.Search && command.autoplay) {
-                            val songs = YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrThrow().items.filterIsInstance<SongItem>()
-                            if (songs.isEmpty()) status = "No matching songs found."
-                            else { connection.playQueue(ListQueue(query, songs.map { it.toMediaItem() })); status = "Playing results for $query" }
+                            val songs = catalogSearch(query)
+                            if (songs.isEmpty()) status = fallback + "No matching songs found."
+                            else { connection.playQueue(ListQueue(query, songs.map { it.toMediaItem() })); status = fallback + "Playing results for $query" }
                         } else {
-                            nav.navigate("search/" + java.net.URLEncoder.encode(query, "UTF-8"))
+                            nav.navigate("search/" + android.net.Uri.encode(query))
                         }
                     }
                 }
@@ -98,12 +127,39 @@ fun AriaAssistantScreen(nav: NavController) {
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = { nav.popBackStack() }) { Text("Back") }
         Text("ARIA Intelligence", style = MaterialTheme.typography.headlineMedium)
-        Text(if (endpoint.isNotBlank() && accessToken.isNotBlank()) "Gemini endpoint configured" else "Local command assistant")
+        Text(if (verified) "Private AI backend connected" else "Local command assistant")
         TextButton(onClick = { showConfig = !showConfig }) { Text("Gemini connection") }
         if (showConfig) {
-            OutlinedTextField(endpoint, { endpoint = it }, label = { Text("HTTPS backend URL") }, singleLine = true)
-            OutlinedTextField(accessToken, { accessToken = it }, label = { Text("Private backend access token") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-            Text("Credentials are kept in memory for this session. Requests use the configured backend.")
+            OutlinedTextField(endpoint, { endpoint = it; verified = false }, label = { Text("HTTPS backend URL") }, enabled = !busy, singleLine = true)
+            OutlinedTextField(accessToken, { accessToken = it; verified = false }, label = { Text("Private backend access token") }, enabled = !busy, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+            Text("Only the HTTPS address is saved. The private access token stays in memory for this session.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = !busy, onClick = {
+                    val normalized = AriaEndpointPolicy.normalize(endpoint)
+                    if (normalized == null || !AriaEndpointPolicy.validAccessToken(accessToken)) {
+                        status = "Enter a valid HTTPS backend URL and private access token."
+                        return@Button
+                    }
+                    busy = true
+                    scope.launch {
+                        verified = false
+                        try {
+                            if (AriaAiClient.check(normalized, accessToken)) {
+                                endpoint = normalized
+                                endpointPrefs.edit().putString("endpoint", normalized).apply()
+                                verified = true
+                                status = "Backend authorization verified. Gemini model availability is checked on your first request."
+                            } else status = "Backend authorization failed."
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { status = "Connection failed. Check the backend URL, token and server deployment." }
+                        finally { busy = false }
+                    }
+                }) { Text("Test connection") }
+                TextButton(enabled = !busy, onClick = {
+                    accessToken = ""; verified = false
+                    status = "AI disconnected. Basic music commands still work."
+                }) { Text("Disconnect") }
+            }
         }
         OutlinedTextField(input, { input = it }, label = { Text("Ask ARIA") }, modifier = Modifier.fillMaxWidth())
         Button(onClick = { submit(input) }, enabled = !busy && input.isNotBlank()) { Text("Go") }

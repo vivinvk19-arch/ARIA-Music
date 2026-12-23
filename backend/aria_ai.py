@@ -12,12 +12,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 KEY = os.environ["GEMINI_API_KEY"]
 TOKEN = os.environ["ARIA_ACCESS_TOKEN"]
 MODEL = os.environ["GEMINI_MODEL"]
-if len(TOKEN) < 32 or not re.fullmatch(r"[A-Za-z0-9._-]+", MODEL):
+if not re.fullmatch(r"[!-~]{32,256}", TOKEN) or not re.fullmatch(r"[A-Za-z0-9._-]+", MODEL):
     raise ValueError("Set a strong access token and a valid Gemini model")
 LIMIT = deque()
+DAILY = deque()
+DAILY_MAX = max(1, min(100, int(os.getenv("ARIA_DAILY_LIMIT", "60"))))
 LOCK = threading.Lock()
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 20
     def reply(self, code, data):
         body = json.dumps(data).encode()
         self.send_response(code)
@@ -26,26 +33,37 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def authorized(self):
+        return hmac.compare_digest(self.headers.get("Authorization", "").encode("utf-8"), ("Bearer " + TOKEN).encode("utf-8"))
+
     def do_GET(self):
+        if self.path == "/session":
+            return self.reply(200, {"authorized": True}) if self.authorized() else self.reply(401, {"error": "unauthorized"})
         self.reply(200 if self.path == "/health" else 404, {"status": "ok" if self.path == "/health" else "not found"})
 
     def do_POST(self):
         if self.path != "/assistant":
             return self.reply(404, {"error": "not found"})
-        if not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + TOKEN):
+        if not self.authorized():
             return self.reply(401, {"error": "unauthorized"})
         with LOCK:
             now = time.monotonic()
             while LIMIT and now - LIMIT[0] > 60:
                 LIMIT.popleft()
-            if len(LIMIT) >= 10:
+            while DAILY and now - DAILY[0] > 86400:
+                DAILY.popleft()
+            if len(LIMIT) >= 10 or len(DAILY) >= DAILY_MAX:
                 return self.reply(429, {"error": "rate limit"})
             LIMIT.append(now)
+            DAILY.append(now)
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= 8192:
                 return self.reply(400, {"error": "invalid request"})
-            prompt = json.loads(self.rfile.read(length))["prompt"]
+            try:
+                prompt = json.loads(self.rfile.read(length))["prompt"]
+            except (ValueError, TypeError, KeyError):
+                return self.reply(400, {"error": "invalid request"})
             if not isinstance(prompt, str) or not 0 < len(prompt) <= 1000:
                 return self.reply(400, {"error": "invalid prompt"})
             instruction = ("You are a music recommendation assistant. Return only JSON with reply (short music-related answer) "
@@ -58,11 +76,16 @@ class Handler(BaseHTTPRequestHandler):
                 "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent",
                 data=json.dumps(data).encode(),
                 headers={"Content-Type": "application/json", "x-goog-api-key": KEY}, method="POST")
-            with urllib.request.urlopen(request, timeout=25) as response:
-                result = json.load(response)
+            opener = urllib.request.build_opener(NoRedirect())
+            with opener.open(request, timeout=25) as response:
+                raw_response = response.read(262145)
+                if len(raw_response) > 262144:
+                    return self.reply(502, {"error": "AI response too large"})
+                result = json.loads(raw_response)
             raw = result["candidates"][0]["content"]["parts"][0]["text"]
             parsed = json.loads(raw)
-            queries = [q.strip()[:150] for q in parsed.get("queries", [])[:8] if isinstance(q, str) and q.strip()]
+            candidates = parsed.get("queries", [])
+            queries = [q.strip()[:150] for q in candidates[:8] if isinstance(q, str) and q.strip()] if isinstance(candidates, list) else []
             self.reply(200, {"reply": str(parsed.get("reply", ""))[:1000], "queries": queries})
         except Exception:
             self.reply(502, {"error": "AI unavailable"})

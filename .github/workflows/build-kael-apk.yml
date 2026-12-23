@@ -21,10 +21,12 @@ jobs:
           java-version: '21'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Test update and playlist backup policies
+      - name: Test private backend offline
+        run: cd backend && python3 -m unittest test_aria_ai.py
+      - name: Test update, playlist backup and assistant policies
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest --tests 'com.devxrohan.smusic.update.UpdateTrustPolicyTest' --tests 'com.devxrohan.smusic.aria.cloud.PlaylistSnapshotPolicyTest' '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+          ./gradlew :app:testDebugUnitTest --tests 'com.devxrohan.smusic.update.UpdateTrustPolicyTest' --tests 'com.devxrohan.smusic.aria.cloud.PlaylistSnapshotPolicyTest' --tests 'com.devxrohan.smusic.aria.AriaEndpointPolicyTest' '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
       - name: Build debug APK
         run: |
           chmod +x ./gradlew

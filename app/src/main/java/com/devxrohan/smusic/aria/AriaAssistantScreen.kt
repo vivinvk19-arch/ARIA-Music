@@ -36,6 +36,9 @@ fun AriaAssistantScreen(nav: NavController) {
     var status by remember { mutableStateOf("Ask for music or control playback.") }
     var busy by remember { mutableStateOf(false) }
     var tamil by remember { mutableStateOf(false) }
+    var endpoint by remember { mutableStateOf("") }
+    var accessToken by remember { mutableStateOf("") }
+    var showConfig by remember { mutableStateOf(false) }
     fun submit(value: String) {
         if (busy || value.isBlank()) return
         val command = AriaCommandParser.parse(value)
@@ -59,7 +62,17 @@ fun AriaAssistantScreen(nav: NavController) {
                             is AriaCommand.Ask -> command.prompt
                             else -> value
                         }
-                        if (command is AriaCommand.Playlist || command is AriaCommand.Mood) {
+                        if (endpoint.isNotBlank() && accessToken.isNotBlank() && (command is AriaCommand.Ask || command is AriaCommand.Playlist || command is AriaCommand.Mood || command is AriaCommand.Search)) {
+                            val ai = AriaAiClient.ask(endpoint, accessToken, value)
+                            val matches = mutableListOf<SongItem>()
+                            for (phrase in ai.queries) {
+                                val song = YouTube.search(phrase, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items?.filterIsInstance<SongItem>()?.firstOrNull()
+                                if (song != null) matches.add(song)
+                            }
+                            preview = matches.distinctBy { it.id }
+                            playlistTitle = "ARIA AI Mix"
+                            status = ai.reply.ifBlank { "Review the matching tracks." }
+                        } else if (command is AriaCommand.Playlist || command is AriaCommand.Mood) {
                             preview = YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrThrow().items.filterIsInstance<SongItem>().distinctBy { it.id }.take(20)
                             playlistTitle = query.ifBlank { "ARIA Mix" }
                             status = if (preview.isEmpty()) "No matching songs found." else "Review your suggested mix below."
@@ -85,7 +98,13 @@ fun AriaAssistantScreen(nav: NavController) {
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = { nav.popBackStack() }) { Text("Back") }
         Text("ARIA Intelligence", style = MaterialTheme.typography.headlineMedium)
-        Text("Local command assistant • Gemini not connected")
+        Text(if (endpoint.isNotBlank() && accessToken.isNotBlank()) "Gemini endpoint configured" else "Local command assistant")
+        TextButton(onClick = { showConfig = !showConfig }) { Text("Gemini connection") }
+        if (showConfig) {
+            OutlinedTextField(endpoint, { endpoint = it }, label = { Text("HTTPS backend URL") }, singleLine = true)
+            OutlinedTextField(accessToken, { accessToken = it }, label = { Text("Private backend access token") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+            Text("Credentials are kept in memory for this session. Requests use the configured backend.")
+        }
         OutlinedTextField(input, { input = it }, label = { Text("Ask ARIA") }, modifier = Modifier.fillMaxWidth())
         Button(onClick = { submit(input) }, enabled = !busy && input.isNotBlank()) { Text("Go") }
         Row { TextButton(onClick = { tamil = !tamil }) { Text(if (tamil) "Tamil" else "English") }; TextButton(enabled = !busy, onClick = {

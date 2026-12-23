@@ -9,6 +9,8 @@ object AriaEndpointPolicy {
         require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank())
         require(uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null)
         require(uri.port == -1 || uri.port in 1..65535)
+        // URI.normalize() can leave leading parent segments intact.
+        require(uri.rawPath.split('/').none { it == "." || it == ".." })
         require(uri.normalize().rawPath == uri.rawPath)
         require(!uri.rawPath.contains("%") && !uri.rawPath.contains("//"))
         uri.toASCIIString().trimEnd('/')

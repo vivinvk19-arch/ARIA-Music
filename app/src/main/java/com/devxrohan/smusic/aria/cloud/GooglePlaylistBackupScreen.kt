@@ -36,7 +36,9 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
     var versions by remember { mutableStateOf<List<DrivePlaylistClient.BackupVersion>>(emptyList()) }
     var status by remember { mutableStateOf("Connect your Google account to back up playlist metadata.") }
     var busy by remember { mutableStateOf(false) }
-    var confirmUpload by remember { mutableStateOf(false) }
+    var uploadCandidates by remember { mutableStateOf<List<BackupPlaylist>?>(null) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var excludedTracks by remember { mutableStateOf(0) }
 
     fun accept(result: AuthorizationResult) {
         val token = result.accessToken
@@ -89,7 +91,37 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
             val connected = account
             Text("Account: ${connected?.label.orEmpty()}")
             Text("Only supported online track metadata is saved. No audio, passwords or device file paths.")
-            Button(enabled = !busy, onClick = { confirmUpload = true }) { Text("Back up playlists") }
+            Button(enabled = !busy, onClick = {
+                scope.launch {
+                    busy = true
+                    try {
+                        val result = withContext(Dispatchers.IO) {
+                            var excluded = 0
+                            val lists = db.editablePlaylistsByCreateDateAsc().first()
+                            val backups = lists.filter { it.playlist.browseId == null && PlaylistSnapshotPolicy.supportedPlaylist(it.id) }.map { playlist ->
+                                val tracks = db.playlistSongs(playlist.id).first().mapNotNull { entry ->
+                                    val item = entry.song
+                                    if (!PlaylistSnapshotPolicy.supportedTrack(item.id)) {
+                                        excluded++
+                                        null
+                                    } else BackupTrack(
+                                        item.id, item.title.take(1000), item.artists.map { it.name.take(500) }.filter { it.isNotBlank() }.take(30),
+                                        item.song.duration.coerceIn(-1, 86400)
+                                    )
+                                }
+                                BackupPlaylist(playlist.id, playlist.title.take(500), tracks)
+                            }
+                            backups to excluded
+                        }
+                        excludedTracks = result.second
+                        selectedIds = emptySet()
+                        if (result.first.isEmpty()) status = "No supported local playlists to back up."
+                        else uploadCandidates = result.first
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { status = "Could not prepare playlist backup." }
+                    finally { busy = false }
+                }
+            }) { Text("Back up playlists") }
             OutlinedButton(enabled = !busy, onClick = {
                 val client = drive ?: return@OutlinedButton
                 val owner = connected?.id ?: return@OutlinedButton
@@ -148,6 +180,7 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
             }
             TextButton(enabled = !busy, onClick = {
                 drive = null; account = null; preview = null; versions = emptyList()
+                uploadCandidates = null; selectedIds = emptySet()
                 status = "Disconnected from this screen. Manage granted permissions in your Google account."
             }) { Text("Disconnect session") }
         }
@@ -155,29 +188,42 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
         Spacer(Modifier.height(120.dp))
     }
 
-    if (confirmUpload) {
+    uploadCandidates?.let { candidates ->
         AlertDialog(
-            onDismissRequest = { confirmUpload = false },
-            title = { Text("Back up this device's playlists?") },
-            text = { Text("A new metadata snapshot will be stored in the app's private Drive folder for ${account?.label.orEmpty()}. The device library is shared locally; only continue if it is your library.") },
-            confirmButton = { TextButton(onClick = {
-                confirmUpload = false
+            onDismissRequest = { uploadCandidates = null; selectedIds = emptySet() },
+            title = { Text("Choose playlists to back up") },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("The device library is shared locally. Select only playlists you want to upload to ${account?.label.orEmpty()}.")
+                    Text("This creates a new snapshot. Older backups are retained.")
+                    if (excludedTracks > 0) Text("$excludedTracks unsupported track entries across eligible playlists will not be included.")
+                    TextButton(onClick = {
+                        selectedIds = if (selectedIds.size == candidates.size) emptySet() else candidates.map { it.id }.toSet()
+                    }) { Text(if (selectedIds.size == candidates.size) "Clear selection" else "Select all") }
+                    candidates.forEach { playlist ->
+                        Row {
+                            Checkbox(checked = playlist.id in selectedIds, onCheckedChange = { checked ->
+                                selectedIds = if (checked) selectedIds + playlist.id else selectedIds - playlist.id
+                            })
+                            Column(Modifier.weight(1f).padding(top = 12.dp)) {
+                                Text(playlist.name)
+                                Text("${playlist.tracks.size} supported tracks", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    Text("${selectedIds.size} of ${candidates.size} selected")
+                }
+            },
+            confirmButton = { TextButton(enabled = selectedIds.isNotEmpty() && !busy, onClick = {
                 val client = drive ?: return@TextButton
                 val owner = account?.id ?: return@TextButton
+                val backups = candidates.filter { it.id in selectedIds }
+                if (backups.isEmpty()) return@TextButton
+                uploadCandidates = null
+                selectedIds = emptySet()
                 scope.launch {
                     busy = true
                     try {
-                        val lists = db.editablePlaylistsByCreateDateAsc().first()
-                        val backups = lists.filter { it.playlist.browseId == null && PlaylistSnapshotPolicy.supportedPlaylist(it.id) }.map { playlist ->
-                            val tracks = db.playlistSongs(playlist.id).first().mapNotNull { entry ->
-                                val item = entry.song
-                                if (!PlaylistSnapshotPolicy.supportedTrack(item.id)) null else BackupTrack(
-                                    item.id, item.title.take(1000), item.artists.map { it.name.take(500) }.filter { it.isNotBlank() }.take(30),
-                                    item.song.duration.coerceIn(-1, 86400)
-                                )
-                            }
-                            BackupPlaylist(playlist.id, playlist.title.take(500), tracks)
-                        }
                         client.upload(PlaylistSnapshot(owner = owner, createdAt = System.currentTimeMillis(), playlists = backups))
                         preview = null; versions = emptyList()
                         status = "Backed up ${backups.size} playlists to Google Drive. Older snapshots are retained."
@@ -185,8 +231,8 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
                     catch (_: Exception) { status = "Backup failed. Check your connection, Google permission or backup size." }
                     finally { busy = false }
                 }
-            }) { Text("Back up") } },
-            dismissButton = { TextButton(onClick = { confirmUpload = false }) { Text("Cancel") } }
+            }) { Text("Back up selected") } },
+            dismissButton = { TextButton(onClick = { uploadCandidates = null; selectedIds = emptySet() }) { Text("Cancel") } }
         )
     }
 }

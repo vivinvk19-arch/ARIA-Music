@@ -14,3 +14,6 @@ A signed release and physical-device OAuth verification are required before this
 
 ## Backup history
 Each successful backup creates a separate metadata snapshot. Browse backups shows up to 20 recent snapshots for the authorized account; earlier files are retained but not currently displayed. Preview and restore require the same Google-issued account ID. The app rechecks authorization immediately before local restore, skips existing playlist IDs, and never deletes or overwrites existing playlists. This is manual, non-destructive restore, not automatic synchronization.
+
+## Consent before upload
+The backup dialog starts with no playlists selected. Select the individual playlists you own and want to upload, or explicitly select all. The dialog shows the authorized Google account, supported track counts and an overall count of excluded track entries. A partial selection creates a partial snapshot; it does not alter the local library or previous snapshots. The device database is still shared locally, so this is not app-wide account isolation.

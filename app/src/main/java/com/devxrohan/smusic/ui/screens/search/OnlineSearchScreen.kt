@@ -38,6 +38,7 @@ import androidx.navigation.NavController
 import com.devxrohan.smusic.innertube.models.*
 import com.devxrohan.smusic.LocalDatabase
 import com.devxrohan.smusic.LocalPlayerConnection
+import com.devxrohan.smusic.LocalPlayerAwareWindowInsets
 import com.devxrohan.smusic.extensions.togglePlayPause
 import com.devxrohan.smusic.models.toMediaMetadata
 import com.devxrohan.smusic.playback.queues.YouTubeQueue
@@ -62,13 +63,13 @@ fun OnlineSearchScreen(
     val database = LocalDatabase.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val menuState = LocalMenuState.current
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
 
     val scope = rememberCoroutineScope()
 
     val haptic = LocalHapticFeedback.current
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying = playerConnection?.isPlaying?.collectAsState()?.value ?: false
+    val mediaMetadata = playerConnection?.mediaMetadata?.collectAsState()?.value
 
     val coroutineScope = rememberCoroutineScope()
     val viewState by viewModel.viewState.collectAsState()
@@ -91,7 +92,7 @@ fun OnlineSearchScreen(
         state = lazyListState,
         contentPadding = PaddingValues(
             top = 8.dp,
-            bottom = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+            bottom = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
         ),
         modifier = Modifier
             .fillMaxSize()
@@ -219,9 +220,9 @@ fun OnlineSearchScreen(
                         onClick = {
                             when (item) {
                                 is SongItem -> {
-                                    if (item.id == mediaMetadata?.id) {
+                                    if (playerConnection != null && item.id == mediaMetadata?.id) {
                                         playerConnection.player.togglePlayPause()
-                                    } else {
+                                    } else if (playerConnection != null) {
                                         playerConnection.playQueue(
                                             YouTubeQueue.radio(item.toMediaMetadata())
                                         )

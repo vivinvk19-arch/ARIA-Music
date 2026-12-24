@@ -109,10 +109,10 @@ fun OnlineSearchResult(
     suggestionViewModel: com.devxrohan.smusic.viewmodels.OnlineSearchSuggestionViewModel = hiltViewModel(),
 ) {
     val menuState = LocalMenuState.current
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
     val haptic = LocalHapticFeedback.current
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying = playerConnection?.isPlaying?.collectAsState()?.value ?: false
+    val mediaMetadata = playerConnection?.mediaMetadata?.collectAsState()?.value
     val database = LocalDatabase.current
     val context = LocalContext.current
 
@@ -168,7 +168,8 @@ fun OnlineSearchResult(
             }
         }
         navController.navigate("search/${android.net.Uri.encode(newQuery)}") {
-            popUpTo("search/${android.net.Uri.encode(viewModel.query)}") { inclusive = true }
+            popUpTo("search/{query}") { inclusive = true }
+            launchSingleTop = true
         }
     }
 
@@ -414,9 +415,9 @@ fun OnlineSearchResult(
                     onClick = {
                         when (item) {
                             is SongItem -> {
-                                if (item.id == mediaMetadata?.id) {
+                                if (playerConnection != null && item.id == mediaMetadata?.id) {
                                     playerConnection.player.togglePlayPause()
-                                } else {
+                                } else if (playerConnection != null) {
                                     playerConnection.playQueue(
                                         YouTubeQueue(
                                             WatchEndpoint(videoId = item.id),

@@ -2,6 +2,7 @@ package com.devxrohan.smusic.ui.screens.search
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,11 +23,13 @@ import com.devxrohan.smusic.constants.PauseSearchHistoryKey
 import com.devxrohan.smusic.db.entities.SearchHistory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -47,23 +50,27 @@ fun SearchTabScreen(
     navController: NavController,
     viewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
 ) {
-    var textFieldValue by remember { mutableStateOf(TextFieldValue("")) }
+    var textFieldValue by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val database = LocalDatabase.current
 
     fun submitSearch(text: String) {
         val query = text.trim()
-        if (query.isEmpty()) return
+        if (query.isEmpty() || navController.currentDestination?.route != "search_home") return
+        textFieldValue = TextFieldValue(query, TextRange(query.length))
+        viewModel.query.value = query
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
         val encoded = Uri.encode(query)
         if (!context.dataStore.get(PauseSearchHistoryKey, false)) {
             database.transaction { insert(SearchHistory(query = query)) }
         }
-        navController.navigate("search/$encoded")
-        keyboardController?.hide()
+        navController.navigate("search/$encoded") { launchSingleTop = true }
     }
 
-    Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         OutlinedTextField(
             value = textFieldValue,
             onValueChange = {
@@ -109,7 +116,7 @@ fun SearchTabScreen(
             },
             navController = navController,
             onSearch = { submitSearch(it) },
-            onDismiss = { },
+            onDismiss = { focusManager.clearFocus(force = true); keyboardController?.hide() },
             pureBlack = false,
             viewModel = viewModel
         )

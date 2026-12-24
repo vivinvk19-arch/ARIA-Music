@@ -82,6 +82,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -91,6 +93,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -133,6 +136,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -527,6 +531,7 @@ class MainActivity : ComponentActivity() {
                         )
                         {
                             val focusManager = LocalFocusManager.current
+                            val keyboardController = LocalSoftwareKeyboardController.current
                             val density = LocalDensity.current
                             val windowsInsets = WindowInsets.systemBars
                             val bottomInset = with(density) { windowsInsets.getBottom(density).toDp() }
@@ -535,6 +540,15 @@ class MainActivity : ComponentActivity() {
                             val navController = rememberNavController()
                             val navBackStackEntry by navController.currentBackStackEntryAsState()
                             val (previousTab) = rememberSaveable { mutableStateOf("home") }
+
+                            fun openSearchTab() {
+                                focusManager.clearFocus(force = true)
+                                keyboardController?.hide()
+                                val currentRoute = navController.currentDestination?.route
+                                if (currentRoute == Screens.Search.route) return
+                                if (currentRoute?.startsWith("search/") == true && navController.popBackStack(Screens.Search.route, false)) return
+                                navigateToScreen(navController, Screens.Search)
+                            }
 
                             val navigationItems = remember { 
                                 listOf(Screens.Home, Screens.Search, Screens.Library, Screens.Settings)
@@ -996,7 +1010,8 @@ class MainActivity : ComponentActivity() {
                                                 }
 
                                                 val selectedIndex = navigationItems.indexOfFirst { screen ->
-                                                    navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.route } == true
+                                                    navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.route } == true ||
+                                                    (screen == Screens.Search && currentRoute?.startsWith("search/") == true)
                                                 }.takeIf { it >= 0 } ?: 0
 
                                                 var lastTapTime by remember { mutableLongStateOf(0L) }
@@ -1006,6 +1021,8 @@ class MainActivity : ComponentActivity() {
                                                 val onItemSelectedAction: (Int) -> Unit = { index ->
                                                      val screen = navigationItems[index]
                                                      val isSelected = index == selectedIndex
+                                                     focusManager.clearFocus(force = true)
+                                                     keyboardController?.hide()
 
                                                      val currentTapTime = System.currentTimeMillis()
                                                      val timeSinceLastTap = currentTapTime - lastTapTime
@@ -1019,9 +1036,7 @@ class MainActivity : ComponentActivity() {
 
                                                      if (screen.titleId == R.string.explore) {
                                                          if (isDoubleTap) {
-                                                             navController.navigate(Screens.Search.route) {
-                                                                 launchSingleTop = true
-                                                             }
+                                                             openSearchTab()
                                                              navigateToExplore = false
                                                          } else {
                                                              navigateToExplore = true
@@ -1033,9 +1048,7 @@ class MainActivity : ComponentActivity() {
                                                              }
                                                          }
                                                      } else if (screen.route == com.devxrohan.smusic.ui.screens.Screens.Search.route) {
-                                                         navController.navigate(Screens.Search.route) {
-                                                             launchSingleTop = true
-                                                         }
+                                                         openSearchTab()
                                                      } else {
                                                          if (isSelected) {
                                                              navController.currentBackStackEntry?.savedStateHandle?.set("scrollToTop", true)
@@ -1176,13 +1189,41 @@ class MainActivity : ComponentActivity() {
                                             latestVersionName = latestVersionName,
                                             playerBottomSheetState = playerBottomSheetState,
                                             onSearchClick = {
-                                                navController.navigate(Screens.Search.route) {
-                                                    launchSingleTop = true
-                                                }
+                                                openSearchTab()
                                             }
                                         )
                                     }
                                     }
+                                }
+
+                                val bubbleRoute = navBackStackEntry?.destination?.route
+                                val keyboardVisible = WindowInsets.ime.getBottom(density) > windowsInsets.getBottom(density)
+                                val playerExpanded = playerBottomSheetState.progress >= 0.95f || showFullscreenLyrics
+                                val assistantBottom = bottomInset +
+                                    (if (shouldShowNavigationBar) navBarReservedHeight else 0.dp) +
+                                    (if (!playerBottomSheetState.isDismissed) MiniPlayerHeight else 0.dp) + 14.dp
+                                if (bubbleRoute != null && bubbleRoute !in setOf("aria_intelligence", "onboarding", "guest_profile_setup") && !keyboardVisible) {
+                                    ExtendedFloatingActionButton(
+                                        onClick = {
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
+                                            showFullscreenLyrics = false
+                                            coroutineScope.launch {
+                                                if (!playerBottomSheetState.isDismissed) playerBottomSheetState.collapseSoft()
+                                                navController.navigate("aria_intelligence") { launchSingleTop = true }
+                                            }
+                                        },
+                                        icon = { Icon(painterResource(R.drawable.auto_awesome), contentDescription = "ARIA Intelligence") },
+                                        text = { Text("ARIA") },
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = if (playerExpanded) {
+                                            Modifier.align(Alignment.TopEnd)
+                                                .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 68.dp, end = 16.dp)
+                                        } else {
+                                            Modifier.align(Alignment.BottomEnd).padding(bottom = assistantBottom, end = 16.dp)
+                                        }
+                                    )
                                 }
 
                                 BottomSheetMenu(
@@ -1219,9 +1260,7 @@ class MainActivity : ComponentActivity() {
 
                             LaunchedEffect(shouldShowSearchBar, openSearchImmediately) {
                                 if (shouldShowSearchBar && openSearchImmediately) {
-                                    navController.navigate(Screens.Search.route) {
-                                        launchSingleTop = true
-                                    }
+                                    openSearchTab()
                                     openSearchImmediately = false
                                 }
                             }

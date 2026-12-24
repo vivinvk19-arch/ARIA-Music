@@ -25,6 +25,8 @@ import com.devxrohan.smusic.utils.get
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -48,53 +50,30 @@ constructor(
     val viewState = _viewState.asStateFlow()
 
     init {
-        // History flow: updates immediately from DB
+        // Both sources belong to the same query. Cancel stale work when the user edits
+        // the field, and never let a history update erase live suggestions.
         viewModelScope.launch {
-            query
-                .flatMapLatest { query ->
-                    if (query.isEmpty()) {
-                        database.searchHistory().map { history ->
-                            SearchSuggestionViewState(history = history)
-                        }
-                    } else {
-                        database
-                            .searchHistory(query)
-                            .map { it.take(3) }
-                            .map { history ->
-                                SearchSuggestionViewState(history = history)
-                            }
+            query.flatMapLatest { text ->
+                val history = if (text.isBlank()) database.searchHistory()
+                    else database.searchHistory(text).map { it.take(3) }
+                val suggestions = if (text.isBlank()) flowOf<SearchSuggestions?>(null)
+                    else flow<SearchSuggestions?> {
+                        emit(null)
+                        delay(250)
+                        emit(YouTube.searchSuggestions(text).getOrNull())
                     }
-                }.collect {
-                    _viewState.value = it
-                }
-        }
-
-        // Suggestions flow: fetches from network independently
-        viewModelScope.launch {
-            query
-                .flatMapLatest { query ->
-                    if (query.isEmpty()) {
-                        flowOf<SearchSuggestions?>(null)
-                    } else {
-                        flow<SearchSuggestions?> {
-                            emit(null) // clear stale suggestions immediately
-                            emit(YouTube.searchSuggestions(query).getOrNull())
-                        }
-                    }
-                }.collect { result ->
-                    val history = _viewState.value.history
-                    _viewState.value = _viewState.value.copy(
-                        suggestions = result
-                            ?.queries
-                            ?.filter { s -> history.none { it.query == s } }
-                            .orEmpty(),
-                        items = result
-                            ?.recommendedItems
+                combine(history, suggestions) { entries, result ->
+                    SearchSuggestionViewState(
+                        history = entries,
+                        suggestions = result?.queries?.distinct()
+                            ?.filter { candidate -> entries.none { it.query == candidate } }.orEmpty(),
+                        items = result?.recommendedItems
                             ?.filterExplicit(context.dataStore.getSuspend(HideExplicitKey, false))
                             ?.filterVideo(context.dataStore.getSuspend(HideVideoKey, false))
                             .orEmpty(),
                     )
                 }
+            }.collect { _viewState.value = it }
         }
     }
 }

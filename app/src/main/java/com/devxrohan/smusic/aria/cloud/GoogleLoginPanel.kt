@@ -1,5 +1,11 @@
 package com.devxrohan.smusic.aria.cloud
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import java.security.MessageDigest
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -126,4 +132,47 @@ internal fun GoogleLoginPanel() {
     if (busy) CircularProgressIndicator(modifier = androidx.compose.ui.Modifier.size(24.dp))
     if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
     Text("Drive access is a separate permission. This profile stays only until the app process closes.", style = MaterialTheme.typography.bodySmall)
+    GoogleOAuthSetupDetails()
+}
+
+/** These are public signing certificate fingerprints, never private signing material or tokens. */
+@Suppress("DEPRECATION")
+private fun publicOAuthIdentity(context: Context): String = runCatching {
+    val pm = context.packageManager
+    val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+    val info = pm.getPackageInfo(context.packageName, flags)
+    val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else info.signatures
+    require(!signatures.isNullOrEmpty())
+    fun fingerprint(algorithm: String, bytes: ByteArray) =
+        MessageDigest.getInstance(algorithm).digest(bytes).joinToString(":") { "%02X".format(it.toInt() and 0xff) }
+    buildString {
+        appendLine("Android package: ${context.packageName}")
+        appendLine("Build: ${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})")
+        appendLine(if (BuildConfig.DEBUG) "Debug preview (not production signing)" else "Release build")
+        signatures.forEachIndexed { index, signature ->
+            appendLine("Certificate ${index + 1} SHA-1: ${fingerprint("SHA-1", signature.toByteArray())}")
+            appendLine("Certificate ${index + 1} SHA-256: ${fingerprint("SHA-256", signature.toByteArray())}")
+        }
+    }.trimEnd()
+}.getOrElse { "Android package: ${context.packageName}\nCertificate fingerprint unavailable." }
+
+@Composable
+private fun GoogleOAuthSetupDetails() {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    val details = remember(context) { publicOAuthIdentity(context) }
+    TextButton(onClick = { expanded = !expanded; copied = false }) {
+        Text(if (expanded) "Hide Google OAuth setup details" else "Google OAuth setup details")
+    }
+    if (expanded) {
+        Text("Use the installed app's package and SHA-1 certificate in the Android OAuth client. Debug and release certificates may differ.", style = MaterialTheme.typography.bodySmall)
+        Text(details, style = MaterialTheme.typography.bodySmall)
+        Text(if (GoogleLoginClient.configured) "Login endpoint configured (not yet verified)" else "Login endpoint or Web client ID missing", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("ARIA public OAuth identity", details))
+            copied = clipboard != null
+        }) { Text(if (copied) "Copied public details" else "Copy public setup details") }
+    }
 }

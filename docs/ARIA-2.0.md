@@ -31,3 +31,6 @@ CI now flips a byte in the built APK payload and confirms the SDK signature veri
 
 ## 2.0.0-beta.2 (versionCode 5)
 Selective Google Drive restore preview now distinguishes missing and existing playlists, lets the user select individual missing entries or select all, and rechecks account and local playlist IDs immediately before the transactional insert. No existing playlist is overwritten or deleted. Previous snapshots remain compatible. This is a debug preview; actual Google configuration and two-device tests remain required.
+
+## OAuth setup diagnostics and verification limits
+Google account settings now show the installed package, build version and public SHA-1/SHA-256 signing fingerprints, with a copy option. Use the SHA-1 from the exact installed build to configure the Android OAuth client; no private signing key or token appears there. The backend now caps challenge issuance to 60 per rolling minute and simultaneous ID-token verifications to four; busy responses do not consume a valid challenge. HTTP integration tests cover nonce replay, unconfigured and malformed requests, rejection of email-only claims and separation from assistant authorization. These process-local limits supplement rather than replace HTTPS proxy throttling. Live sign-in remains gated by owner OAuth and deployment configuration.

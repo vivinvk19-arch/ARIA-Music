@@ -4,11 +4,16 @@ import re
 import secrets
 import threading
 import time
+from collections import deque
 
 LOCK = threading.Lock()
 PENDING = {}
 MAX_PENDING = 200
 TTL = 300
+CHALLENGE_LIMIT = 60
+CHALLENGE_WINDOW = 60
+ISSUED = deque()
+VERIFY_SLOTS = threading.BoundedSemaphore(4)
 
 def client_id():
     value = os.getenv("ARIA_GOOGLE_WEB_CLIENT_ID", "")
@@ -22,10 +27,13 @@ def challenge():
         for key in list(PENDING):
             if now - PENDING[key] > TTL:
                 del PENDING[key]
-        if len(PENDING) >= MAX_PENDING:
+        while ISSUED and now - ISSUED[0] >= CHALLENGE_WINDOW:
+            ISSUED.popleft()
+        if len(PENDING) >= MAX_PENDING or len(ISSUED) >= CHALLENGE_LIMIT:
             return 429, {"error": "try again later"}
         nonce = secrets.token_urlsafe(32)
         PENDING[nonce] = now
+        ISSUED.append(now)
     return 200, {"nonce": nonce}
 
 def google_claims(token, audience):
@@ -47,11 +55,13 @@ def verify(payload):
     nonce, token = payload.get("nonce"), payload.get("idToken")
     if not isinstance(nonce, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", nonce) or not isinstance(token, str) or not 0 < len(token) <= 12000:
         return 400, {"error": "invalid request"}
-    with LOCK:
-        started = PENDING.pop(nonce, None)
-    if started is None or time.monotonic() - started > TTL:
-        return 401, {"error": "invalid or expired challenge"}
+    if not VERIFY_SLOTS.acquire(blocking=False):
+        return 429, {"error": "try again later"}
     try:
+        with LOCK:
+            started = PENDING.pop(nonce, None)
+        if started is None or time.monotonic() - started > TTL:
+            return 401, {"error": "invalid or expired challenge"}
         claims = google_claims(token, audience)
         # The library verifies signature, expiry, issuer and audience. Bind to the single-use nonce.
         if claims.get("nonce") != nonce or claims.get("email_verified") is not True:
@@ -63,3 +73,5 @@ def verify(payload):
         return 200, {"subject": subject, "email": email, "name": name[:200] if isinstance(name, str) else ""}
     except Exception:
         return 401, {"error": "Google identity could not be verified"}
+    finally:
+        VERIFY_SLOTS.release()

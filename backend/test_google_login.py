@@ -6,6 +6,7 @@ import google_login as login
 class GoogleLoginTest(unittest.TestCase):
     def setUp(self):
         login.PENDING.clear()
+        login.ISSUED.clear()
         self.env = patch.dict(os.environ, {"ARIA_GOOGLE_WEB_CLIENT_ID": "test.apps.googleusercontent.com"})
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -39,3 +40,28 @@ class GoogleLoginTest(unittest.TestCase):
         nonce = login.challenge()[1]["nonce"]
         login.PENDING[nonce] -= login.TTL + 1
         self.assertEqual(401, login.verify({"nonce": nonce, "idToken": "placeholder"})[0])
+
+    def test_challenge_rate_limit(self):
+        with patch.object(login, "CHALLENGE_LIMIT", 2):
+            self.assertEqual(200, login.challenge()[0])
+            self.assertEqual(200, login.challenge()[0])
+            self.assertEqual(429, login.challenge()[0])
+            login.ISSUED.clear()
+            self.assertEqual(200, login.challenge()[0])
+
+    def test_busy_verifier_does_not_consume_nonce(self):
+        nonce = login.challenge()[1]["nonce"]
+        body = {"nonce": nonce, "idToken": "placeholder"}
+        slots = login.VERIFY_SLOTS
+        for _ in range(4):
+            self.assertTrue(slots.acquire(blocking=False))
+        try:
+            with patch.object(login, "google_claims", side_effect=AssertionError("must not verify")) as verify:
+                self.assertEqual(429, login.verify(body)[0])
+                verify.assert_not_called()
+            self.assertIn(nonce, login.PENDING)
+        finally:
+            for _ in range(4):
+                slots.release()
+        with patch.object(login, "google_claims", return_value={"nonce": nonce, "email_verified": True, "sub": "stable-id", "email": "user@example.test"}):
+            self.assertEqual(200, login.verify(body)[0])

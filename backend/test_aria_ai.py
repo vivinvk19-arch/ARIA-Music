@@ -30,6 +30,8 @@ class PrivateBackendTest(unittest.TestCase):
     def setUp(self):
         aria_ai.LIMIT.clear()
         aria_ai.DAILY.clear()
+        aria_ai.google_login.PENDING.clear()
+        aria_ai.google_login.ISSUED.clear()
         # All upstream requests must be mocked, even when a test fails.
         self.upstream = patch("aria_ai.urllib.request.build_opener", side_effect=AssertionError("no real network"))
         self.upstream.start()
@@ -46,6 +48,30 @@ class PrivateBackendTest(unittest.TestCase):
             return response.status
         finally:
             client.close()
+
+    def test_google_http_verify_and_replay_never_grants_assistant_access(self):
+        with patch.dict(os.environ, {"ARIA_GOOGLE_WEB_CLIENT_ID": "test.apps.googleusercontent.com"}):
+            self.assertEqual(200, self.request("POST", "/google/challenge", b"{}"))
+            nonce = self.last_payload["nonce"]
+            body = json.dumps({"nonce": nonce, "idToken": "fake-token"}).encode()
+            with patch.object(aria_ai.google_login, "google_claims", return_value={
+                "nonce": nonce, "email_verified": True, "sub": "stable-id", "email": "user@example.test"
+            }) as verify:
+                self.assertEqual(200, self.request("POST", "/google/verify", body))
+                self.assertEqual("stable-id", self.last_payload["subject"])
+                self.assertNotIn("idToken", self.last_payload)
+                self.assertEqual(401, self.request("POST", "/google/verify", body))
+                verify.assert_called_once_with("fake-token", "test.apps.googleusercontent.com")
+            self.assertEqual(401, self.request("POST", "/assistant", b'{"prompt":"music"}'))
+            self.assertEqual(0, len(aria_ai.DAILY))
+
+    def test_google_http_rejects_email_only_and_unconfigured(self):
+        with patch.dict(os.environ, {"ARIA_GOOGLE_WEB_CLIENT_ID": ""}):
+            self.assertEqual(503, self.request("POST", "/google/challenge", b"{}"))
+        with patch.dict(os.environ, {"ARIA_GOOGLE_WEB_CLIENT_ID": "test.apps.googleusercontent.com"}):
+            self.assertEqual(400, self.request("POST", "/google/verify", b'{"email":"user@example.test"}'))
+            self.assertEqual(400, self.request("POST", "/google/verify", b'x'))
+            self.assertEqual(400, self.request("POST", "/google/verify", b'x' * 16385))
 
     def test_session_requires_authorization(self):
         self.assertEqual(401, self.request("GET", "/session"))

@@ -65,10 +65,16 @@ class UpdateManager @Inject constructor(
     private var activeDownloadId: Long? = null
 
     /** The APK for this exact version, if it was already downloaded in a previous session and never installed. */
-    private fun existingApkFor(info: UpdateInfo): File? {
-        val file = File(context.getExternalFilesDir("updates"), "update-${info.versionCode}.apk")
-        return file.takeIf { it.exists() && it.length() > 0 }
+    private suspend fun existingApkFor(info: UpdateInfo): File? = withContext(Dispatchers.IO) {
+        val directory = context.getExternalFilesDir("updates") ?: return@withContext null
+        val file = File(directory, "update-${info.versionCode}.apk")
+        // A prior process may have left an incomplete or differently signed download.
+        file.takeIf { isVerifiedCandidate(info, it) }
     }
+
+    private fun isVerifiedCandidate(info: UpdateInfo, file: File): Boolean =
+        file.isFile && file.length() > 0 &&
+            ApkUpdateVerifier.verify(context, file, info.versionCode.toLong())
 
     /**
      * Silent check used on app-open: finds an update and surfaces it via
@@ -82,6 +88,7 @@ class UpdateManager @Inject constructor(
         val skippedVersionCode = context.dataStore.getSuspend(SkippedUpdateVersionCodeKey)
         if (skippedVersionCode == info.versionCode) return
         val existingApk = existingApkFor(info)
+        if (_state.value != UpdateState.Idle) return // another operation may have started during verification
         _state.value = if (existingApk != null) {
             UpdateState.ReadyToInstall(info, existingApk)
         } else {
@@ -100,6 +107,7 @@ class UpdateManager @Inject constructor(
             ?: return UpdateCheckResult.UpToDate
         if (_state.value == UpdateState.Idle) {
             val existingApk = existingApkFor(info)
+            if (_state.value != UpdateState.Idle) return UpdateCheckResult.Available(info)
             _state.value = if (existingApk != null) {
                 UpdateState.ReadyToInstall(info, existingApk)
             } else {
@@ -176,7 +184,12 @@ class UpdateManager @Inject constructor(
                         when (status) {
                             DownloadManager.STATUS_SUCCESSFUL -> {
                                 downloading = false
-                                _state.value = UpdateState.ReadyToInstall(info, apkFile)
+                                // Verify completed downloads before presenting them as installable.
+                                _state.value = if (isVerifiedCandidate(info, apkFile)) {
+                                    UpdateState.ReadyToInstall(info, apkFile)
+                                } else {
+                                    UpdateState.Failed(info, "Downloaded APK failed package, version or signature verification.")
+                                }
                             }
                             DownloadManager.STATUS_FAILED -> {
                                 downloading = false

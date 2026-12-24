@@ -33,6 +33,8 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
     var drive by remember { mutableStateOf<DrivePlaylistClient?>(null) }
     var account by remember { mutableStateOf<DrivePlaylistClient.Account?>(null) }
     var preview by remember { mutableStateOf<PlaylistSnapshot?>(null) }
+    var existingRestoreIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var restoreSelection by remember { mutableStateOf<Set<String>>(emptySet()) }
     var versions by remember { mutableStateOf<List<DrivePlaylistClient.BackupVersion>>(emptyList()) }
     var status by remember { mutableStateOf("Authorize Google Drive separately to back up playlist metadata.") }
     var busy by remember { mutableStateOf(false) }
@@ -131,6 +133,7 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
                 scope.launch {
                     busy = true
                     preview = null
+                    existingRestoreIds = emptySet(); restoreSelection = emptySet()
                     try {
                         versions = emptyList()
                         versions = client.versions(owner)
@@ -149,9 +152,16 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
                     scope.launch {
                         busy = true
                         preview = null
+                        existingRestoreIds = emptySet(); restoreSelection = emptySet()
                         try {
-                            preview = client.download(owner, version)
-                            status = "Review this backup before restoring."
+                            val downloaded = client.download(owner, version)
+                            val existing = withContext(Dispatchers.IO) {
+                                downloaded.playlists.map { it.id }.filter { db.ariaPlaylistExists(it) }.toSet()
+                            }
+                            existingRestoreIds = existing
+                            restoreSelection = emptySet()
+                            preview = downloaded
+                            status = "Choose the missing playlists to restore."
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { status = "Could not verify or read this backup." }
                         finally { busy = false }
@@ -161,28 +171,60 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
 
             preview?.let { snapshot ->
                 Text("${snapshot.playlists.size} playlists · ${snapshot.playlists.sumOf { it.tracks.size }} tracks", style = MaterialTheme.typography.titleMedium)
-                snapshot.playlists.take(30).forEach { Text("${it.name} (${it.tracks.size})") }
-                if (snapshot.playlists.size > 30) Text("And ${snapshot.playlists.size - 30} more")
-                Text("Existing playlist IDs are skipped. Nothing in your library is deleted or overwritten.")
-                Button(enabled = !busy, onClick = {
+                val missing = remember(snapshot, existingRestoreIds) {
+                    PlaylistSnapshotPolicy.missingPlaylists(snapshot, snapshot.owner, existingRestoreIds)
+                }
+                Text("${missing.size} missing · ${existingRestoreIds.size} already on this device")
+                Text("Existing playlists are never overwritten. Select only the missing playlists you want.")
+                TextButton(enabled = !busy && missing.isNotEmpty(), onClick = {
+                    restoreSelection = if (restoreSelection.size == missing.size) emptySet() else missing.map { it.id }.toSet()
+                }) { Text(if (missing.isNotEmpty() && restoreSelection.size == missing.size) "Clear selection" else "Select all missing") }
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    snapshot.playlists.forEach { playlist ->
+                        val exists = playlist.id in existingRestoreIds
+                        Row {
+                            Checkbox(
+                                checked = playlist.id in restoreSelection,
+                                enabled = !busy && !exists,
+                                onCheckedChange = { checked ->
+                                    restoreSelection = if (checked) restoreSelection + playlist.id else restoreSelection - playlist.id
+                                }
+                            )
+                            Column(Modifier.weight(1f).padding(top = 12.dp)) {
+                                Text(playlist.name)
+                                Text(if (exists) "Already on this device · skipped" else "${playlist.tracks.size} tracks", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                Text("${restoreSelection.size} selected")
+                Button(enabled = !busy && restoreSelection.isNotEmpty(), onClick = {
                     val client = drive ?: return@Button
-                    if (snapshot.owner != connected?.id) return@Button
+                    val owner = connected?.id ?: return@Button
+                    if (snapshot.owner != owner) return@Button
+                    val selected = restoreSelection
                     scope.launch {
                         busy = true
                         try {
                             // Revalidate the authorized account just before touching the local library.
                             require(client.account().id == snapshot.owner) { "Google account changed" }
-                            val inserted = withContext(Dispatchers.IO) { db.restoreAriaPlaylistSnapshot(snapshot) }
+                            val inserted = withContext(Dispatchers.IO) {
+                                val currentIds = snapshot.playlists.map { it.id }.filter { db.ariaPlaylistExists(it) }.toSet()
+                                val plan = PlaylistSnapshotPolicy.selectedRestore(snapshot, owner, selected, currentIds)
+                                db.restoreAriaPlaylistSnapshot(plan)
+                            }
                             preview = null
+                            existingRestoreIds = emptySet(); restoreSelection = emptySet()
                             status = "Restored $inserted new playlist(s). Existing playlists were retained."
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) { status = "Restore failed. No completed restore was reported." }
                         finally { busy = false }
                     }
-                }) { Text("Restore missing playlists") }
+                }) { Text("Restore selected playlists") }
             }
             TextButton(enabled = !busy, onClick = {
                 drive = null; account = null; preview = null; versions = emptyList()
+                restoreSelection = emptySet(); existingRestoreIds = emptySet()
                 uploadCandidates = null; selectedIds = emptySet()
                 status = "Disconnected from this screen. Manage granted permissions in your Google account."
             }) { Text("Disconnect session") }

@@ -46,8 +46,8 @@ android {
         applicationId = "com.devxrohan.smusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.0.0-beta.1"
+        versionCode = 5
+        versionName = "2.0.0-beta.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "ARIA_GOOGLE_WEB_CLIENT_ID", googleWebClientId.asBuildConfigString())
         buildConfigField("String", "ARIA_GOOGLE_LOGIN_BASE_URL", googleLoginBaseUrl.asBuildConfigString())

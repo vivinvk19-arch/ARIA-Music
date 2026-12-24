@@ -17,7 +17,7 @@ When `UPDATE_MANIFEST_URL` is unset, release builds check the configured reposit
 
 For a future verified production release, add one hidden marker to its release notes (example only, not authorization to publish):
 ```html
-<!-- aria-update: {"versionCode":5,"versionName":"2.0.0","assetName":"ARIA.apk"} -->
+<!-- aria-update: {"versionCode":6,"versionName":"2.0.0","assetName":"ARIA.apk"} -->
 ```
 Use the actual incremented Android versionCode and versionName, and upload the matching APK asset to that same GitHub release. Use an ordinary tag such as `v2.0.0`. The APK must retain the original application ID and signing identity; the installer still checks package, expected version and signer continuity and requires user confirmation. Verify installation on a real device before publishing. No release is created by the checker.
 
@@ -28,3 +28,6 @@ Appearance now includes seven additional dark palettes and three light palettes,
 
 ## Update signature negative checks
 CI now flips a byte in the built APK payload and confirms the SDK signature verifier rejects it. It also re-signs a temporary copy with a disposable test key, confirms its package/version are unchanged but certificate differs, then deletes the copies and verifies the original again before artifact upload. Repository policy tests independently reject signer mismatch, unsigned archives, wrong package and version. These checks do not replace the real-device upgrade test from 1.2.0 or production certificate continuity verification; only the original verified debug artifact is uploaded.
+
+## 2.0.0-beta.2 (versionCode 5)
+Selective Google Drive restore preview now distinguishes missing and existing playlists, lets the user select individual missing entries or select all, and rechecks account and local playlist IDs immediately before the transactional insert. No existing playlist is overwritten or deleted. Previous snapshots remain compatible. This is a debug preview; actual Google configuration and two-device tests remain required.

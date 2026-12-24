@@ -29,6 +29,18 @@ object PlaylistSnapshotPolicy {
                 t.duration in -1..86400
             }
         }
+    /** Builds a non-destructive restore plan from an already validated, account-scoped snapshot. */
+    fun missingPlaylists(snapshot: PlaylistSnapshot, owner: String, existingIds: Set<String>): List<BackupPlaylist> {
+        require(valid(snapshot, owner)) { "Invalid or different-account backup" }
+        return snapshot.playlists.filterNot { it.id in existingIds }
+    }
+
+    fun selectedRestore(snapshot: PlaylistSnapshot, owner: String, selectedIds: Set<String>, existingIds: Set<String>): PlaylistSnapshot {
+        require(valid(snapshot, owner)) { "Invalid or different-account backup" }
+        require(selectedIds.all { id -> snapshot.playlists.any { it.id == id } }) { "Unknown playlist selection" }
+        return snapshot.copy(playlists = missingPlaylists(snapshot, owner, existingIds).filter { it.id in selectedIds })
+    }
+
     fun encode(snapshot: PlaylistSnapshot): ByteArray {
         require(valid(snapshot, snapshot.owner)) { "Unsupported playlist metadata" }
         return json.encodeToString(PlaylistSnapshot.serializer(), snapshot).toByteArray(Charsets.UTF_8)

@@ -400,18 +400,9 @@ class MainActivity : ComponentActivity() {
 
             val playerScreenStyle by rememberEnumPreference<PlayerScreenStyle>(PlayerScreenStyleKey, defaultValue = PlayerScreenStyle.CLASSIC)
 
-            val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
             val pureBlack = false
             val appFontKey by rememberPreference(AppFontKey, defaultValue = AppFont.LINOTTE.key)
             val appFont = remember(appFontKey) { AppFont.fromKey(appFontKey) }
-            val isSystemInDarkTheme = isSystemInDarkTheme()
-            val useDarkTheme =
-                remember(darkTheme, isSystemInDarkTheme) {
-                    if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
-                }
-            LaunchedEffect(useDarkTheme) {
-                setSystemBarAppearance(useDarkTheme)
-            }
             // SMusic's own fixed brand color, always — no more deriving
             // it from either the device wallpaper (dynamic color) or
             // whatever song's album art happens to be playing. One
@@ -421,6 +412,8 @@ class MainActivity : ComponentActivity() {
                 com.devxrohan.smusic.constants.ThemePresetKey,
                 defaultValue = com.devxrohan.smusic.ui.theme.ThemePresets.SMUSIC_DEFAULT.id
             )
+            val useDarkTheme = com.devxrohan.smusic.ui.theme.ThemePresets.fromId(themePresetId).isDark
+            LaunchedEffect(useDarkTheme) { setSystemBarAppearance(useDarkTheme) }
             SMusicTheme(
                 darkTheme = useDarkTheme,
                 pureBlack = pureBlack,

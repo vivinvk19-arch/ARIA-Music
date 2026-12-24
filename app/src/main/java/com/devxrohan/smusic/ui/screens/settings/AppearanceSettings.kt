@@ -144,7 +144,7 @@ fun AppearanceSettings(
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .width(64.dp)
+                                .width(80.dp)
                                 .clickable { onThemePresetIdChange(preset.id) }
                         ) {
                             Box(
@@ -171,7 +171,7 @@ fun AppearanceSettings(
                                 text = preset.displayName,
                                 style = MaterialTheme.typography.labelSmall,
                                 textAlign = TextAlign.Center,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )

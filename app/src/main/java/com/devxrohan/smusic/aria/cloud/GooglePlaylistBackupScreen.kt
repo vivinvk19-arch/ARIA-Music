@@ -34,7 +34,7 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
     var account by remember { mutableStateOf<DrivePlaylistClient.Account?>(null) }
     var preview by remember { mutableStateOf<PlaylistSnapshot?>(null) }
     var versions by remember { mutableStateOf<List<DrivePlaylistClient.BackupVersion>>(emptyList()) }
-    var status by remember { mutableStateOf("Connect your Google account to back up playlist metadata.") }
+    var status by remember { mutableStateOf("Authorize Google Drive separately to back up playlist metadata.") }
     var busy by remember { mutableStateOf(false) }
     var uploadCandidates by remember { mutableStateOf<List<BackupPlaylist>?>(null) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -71,7 +71,10 @@ fun GooglePlaylistBackupScreen(nav: NavController) {
 
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = { nav.popBackStack() }) { Text("Back") }
-        Text("Google playlist backup", style = MaterialTheme.typography.headlineMedium)
+        Text("Google account", style = MaterialTheme.typography.headlineMedium)
+        GoogleLoginPanel()
+        HorizontalDivider()
+        Text("Private playlist backup", style = MaterialTheme.typography.titleLarge)
         Text(status)
         if (drive == null) {
             Button(enabled = !busy, onClick = {

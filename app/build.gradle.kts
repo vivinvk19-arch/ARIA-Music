@@ -18,6 +18,8 @@ val localProperties = Properties().apply {
         localPropertiesFile.inputStream().use { load(it) }
     }
 }
+val googleWebClientId = localProperties.getProperty("aria.google.web.client.id") ?: System.getenv("ARIA_GOOGLE_WEB_CLIENT_ID").orEmpty()
+val googleLoginBaseUrl = localProperties.getProperty("aria.google.login.base.url") ?: System.getenv("ARIA_GOOGLE_LOGIN_BASE_URL").orEmpty()
 val googleApiKey = localProperties.getProperty("google.api.key") ?: ""
 val statsApiKey = localProperties.getProperty("stats.api.key") ?: ""
 val statsBaseUrl = localProperties.getProperty("stats.base.url") ?: ""
@@ -47,6 +49,8 @@ android {
         versionCode = 4
         versionName = "2.0.0-beta.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "ARIA_GOOGLE_WEB_CLIENT_ID", googleWebClientId.asBuildConfigString())
+        buildConfigField("String", "ARIA_GOOGLE_LOGIN_BASE_URL", googleLoginBaseUrl.asBuildConfigString())
         buildConfigField("String", "GOOGLE_API_KEY", googleApiKey.asBuildConfigString())
         buildConfigField("String", "STATS_API_KEY", statsApiKey.asBuildConfigString())
         buildConfigField("String", "STATS_BASE_URL", statsBaseUrl.asBuildConfigString())

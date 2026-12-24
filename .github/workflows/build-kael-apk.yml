@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ARIA_GOOGLE_WEB_CLIENT_ID: ${{ vars.ARIA_GOOGLE_WEB_CLIENT_ID }}
+      ARIA_GOOGLE_LOGIN_BASE_URL: ${{ vars.ARIA_GOOGLE_LOGIN_BASE_URL }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -22,7 +25,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Test private backend offline
-        run: cd backend && python3 -m unittest test_aria_ai.py
+        run: cd backend && python3 -m unittest test_aria_ai.py test_google_login.py
       - name: Test update, playlist backup and assistant policies
         run: |
           chmod +x ./gradlew

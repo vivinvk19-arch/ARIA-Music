@@ -691,8 +691,8 @@ fun SettingsScreen(
             route = "settings/backup_restore"
         ),
         SettingsCard(
-            title = "Google Drive",
-            subtitle = "Private playlist backup",
+            title = "Google account",
+            subtitle = "Sign in & playlist backup",
             iconRes = R.drawable.backup,
             iconBg = androidx.compose.ui.graphics.Color(0xFF324F34),
             route = "aria_google_backup"

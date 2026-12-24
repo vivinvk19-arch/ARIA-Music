@@ -1,4 +1,5 @@
 """Private ARIA assistant service. Run behind an HTTPS reverse proxy."""
+import google_login
 import hmac
 import json
 import os
@@ -31,6 +32,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -43,6 +45,16 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200 if self.path == "/health" else 404, {"status": "ok" if self.path == "/health" else "not found"})
 
     def do_POST(self):
+        if self.path in ("/google/challenge", "/google/verify"):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 16384:
+                    return self.reply(400, {"error": "invalid request"})
+                payload = json.loads(self.rfile.read(length))
+                code, result = google_login.challenge() if self.path == "/google/challenge" else google_login.verify(payload)
+                return self.reply(code, result)
+            except (ValueError, TypeError):
+                return self.reply(400, {"error": "invalid request"})
         if self.path != "/assistant":
             return self.reply(404, {"error": "not found"})
         if not self.authorized():

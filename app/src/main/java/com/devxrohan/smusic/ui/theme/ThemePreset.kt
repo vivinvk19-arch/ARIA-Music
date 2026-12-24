@@ -63,9 +63,24 @@ object ThemePresets {
 
     val AMOLED = dark("aria_amoled", "AMOLED", 0xFF000000, 0xFF000000, 0xFF121212, 0xFF202020, 0xFFB9A5FF)
     val OCEAN = dark("aria_ocean", "Ocean", 0xFF071521, 0xFF102535, 0xFF193548, 0xFF24495D, 0xFF76D7FF)
-    val DARK = listOf(SMUSIC_DEFAULT, AMOLED, OCEAN)
+    val MIDNIGHT = dark("aria_midnight", "Midnight", 0xFF100D1C, 0xFF211B35, 0xFF2C2545, 0xFF3A3059, 0xFFC2ADFF)
+    val FOREST = dark("aria_forest", "Forest", 0xFF0C1711, 0xFF182A20, 0xFF243C2D, 0xFF31513B, 0xFFA9E4AA)
+    val SUNSET = dark("aria_sunset", "Sunset", 0xFF1B100E, 0xFF30211C, 0xFF40302A, 0xFF563D32, 0xFFFFBB8D)
+    val ROSE = dark("aria_rose", "Rose", 0xFF190F18, 0xFF30202F, 0xFF402D40, 0xFF513B51, 0xFFFFB7D5)
+    val GOLD = dark("aria_gold", "Gold", 0xFF17140D, 0xFF292417, 0xFF393123, 0xFF4A3F2C, 0xFFF5D17E)
+    val ICE = dark("aria_ice", "Ice", 0xFF11181D, 0xFF202E37, 0xFF2A3B46, 0xFF354C5A, 0xFFB9DCEB)
+    val CRIMSON = dark("aria_crimson", "Crimson", 0xFF180B10, 0xFF2C1821, 0xFF42232E, 0xFF54313C, 0xFFFFA5AB)
 
-    val LIGHT = emptyList<ThemePreset>()
+    val DARK = listOf(SMUSIC_DEFAULT, AMOLED, OCEAN, MIDNIGHT, FOREST, SUNSET, ROSE, GOLD, ICE, CRIMSON)
+
+    private fun light(id: String, name: String, bg: Long, surf: Long, elev: Long, elev2: Long, accent: Long) =
+        ThemePreset(id, name, false, Color(bg), Color(surf), Color(elev), Color(elev2),
+            Color(0xFF191B20), Color(0xFF414750), Color(0xFF666B74), Color(accent))
+
+    val PEARL = light("aria_pearl", "Pearl", 0xFFF8F8F5, 0xFFFFFFFF, 0xFFECEDE8, 0xFFE0E2DC, 0xFF35674F)
+    val LAVENDER = light("aria_lavender", "Lavender", 0xFFF8F5FF, 0xFFFFFFFF, 0xFFECE6FA, 0xFFE1D8F5, 0xFF6546A4)
+    val SAND = light("aria_sand", "Sand", 0xFFFFF8E9, 0xFFFFFCF5, 0xFFF3E7D4, 0xFFE9D9C0, 0xFF865319)
+    val LIGHT = listOf(PEARL, LAVENDER, SAND)
 
     val ALL = DARK + LIGHT
 
@@ -78,10 +93,10 @@ object ThemePresets {
  */
 fun ThemePreset.toColorScheme(): androidx.compose.material3.ColorScheme {
     val onAccent =
-        if (accent.luminance() > 0.5f) Color.Black else Color.White
+        if (accent.luminance() > 0.179f) Color.Black else Color.White
 
     val onSecondaryAccent =
-        if (secondaryAccent.luminance() > 0.5f) Color.Black else Color.White
+        if (secondaryAccent.luminance() > 0.179f) Color.Black else Color.White
 
     return androidx.compose.material3.ColorScheme(
         primary = accent,
@@ -112,10 +127,10 @@ fun ThemePreset.toColorScheme(): androidx.compose.material3.ColorScheme {
         inverseSurface = textPrimary,
         inverseOnSurface = surface,
 
-        error = Color(0xFFCF6679),
-        onError = Color.White,
-        errorContainer = Color(0xFF4A0E16),
-        onErrorContainer = Color(0xFFFFDAD9),
+        error = if (isDark) Color(0xFFFFB4AB) else Color(0xFFBA1A1A),
+        onError = if (isDark) Color(0xFF690005) else Color.White,
+        errorContainer = if (isDark) Color(0xFF4A0E16) else Color(0xFFFFDAD9),
+        onErrorContainer = if (isDark) Color(0xFFFFDAD9) else Color(0xFF410002),
 
         outline = textTertiary,
         outlineVariant = textTertiary.copy(alpha = 0.4f),

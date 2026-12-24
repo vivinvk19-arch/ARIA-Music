@@ -26,7 +26,7 @@ jobs:
       - name: Test update, playlist backup and assistant policies
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest --tests 'com.devxrohan.smusic.update.UpdateTrustPolicyTest' --tests 'com.devxrohan.smusic.aria.cloud.PlaylistSnapshotPolicyTest' --tests 'com.devxrohan.smusic.aria.AriaEndpointPolicyTest' --tests 'com.devxrohan.smusic.playback.SleepTimerPolicyTest' '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+          ./gradlew :app:testDebugUnitTest --tests 'com.devxrohan.smusic.update.UpdateTrustPolicyTest' --tests 'com.devxrohan.smusic.aria.cloud.PlaylistSnapshotPolicyTest' --tests 'com.devxrohan.smusic.aria.AriaEndpointPolicyTest' --tests 'com.devxrohan.smusic.playback.SleepTimerPolicyTest' --tests 'com.devxrohan.smusic.aria.AriaCommandParserTest' '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
       - name: Build debug APK
         run: |
           chmod +x ./gradlew

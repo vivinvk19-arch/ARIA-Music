@@ -204,7 +204,7 @@ fun AriaAssistantScreen(nav: NavController) {
         TextButton(onClick = { nav.navigate("aria_wrapped") }) { Text("ARIA Wrapped & statistics") }
         Text("Explore by mood", style = MaterialTheme.typography.titleMedium)
         listOf("Romantic Tamil songs", "Relaxing instrumental music", "Workout music", "Focus music").forEach { mood ->
-            OutlinedButton(enabled = !busy, onClick = { submit("play $mood") }) { Text(mood) }
+            OutlinedButton(enabled = !busy, onClick = { submit("recommend $mood") }) { Text(mood) }
         }
         TextButton(enabled = !busy, onClick = { submit("sleep timer 30 minutes") }) { Text("Sleep in 30 minutes") }
         TextButton(enabled = !busy, onClick = { submit("cancel sleep timer") }) { Text("Cancel sleep timer") }

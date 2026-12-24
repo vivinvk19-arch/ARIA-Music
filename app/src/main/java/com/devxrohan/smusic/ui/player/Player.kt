@@ -625,7 +625,7 @@ fun BottomSheetPlayer(
                     if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
                         playerConnection.player.duration - playerConnection.player.currentPosition
                     } else {
-                        playerConnection.service.sleepTimer.triggerTime - System.currentTimeMillis()
+                        playerConnection.service.sleepTimer.remainingMillis()
                     }
                 delay(1000L)
             }
@@ -4148,7 +4148,7 @@ fun ClassicPlayerScreen(
                     if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
                         playerConnection.player.duration - playerConnection.player.currentPosition
                     } else {
-                        playerConnection.service.sleepTimer.triggerTime - System.currentTimeMillis()
+                        playerConnection.service.sleepTimer.remainingMillis()
                     }
                 delay(1000L)
             }

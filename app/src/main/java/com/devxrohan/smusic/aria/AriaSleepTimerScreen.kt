@@ -20,7 +20,7 @@ fun AriaSleepTimerScreen(nav: NavController) {
         while (timer?.isActive == true) {
             remaining = if (timer.pauseWhenSongEnd) {
                 ((connection?.player?.duration ?: 0L) - (connection?.player?.currentPosition ?: 0L)).coerceAtLeast(0L)
-            } else (timer.triggerTime - System.currentTimeMillis()).coerceAtLeast(0L)
+            } else timer.remainingMillis()
             delay(1000L)
         }
     }

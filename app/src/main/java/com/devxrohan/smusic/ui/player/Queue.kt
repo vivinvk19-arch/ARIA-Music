@@ -185,7 +185,7 @@ fun Queue(
                 sleepTimerTimeLeft = if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
                     playerConnection.player.duration - playerConnection.player.currentPosition
                 } else {
-                    playerConnection.service.sleepTimer.triggerTime - System.currentTimeMillis()
+                    playerConnection.service.sleepTimer.remainingMillis()
                 }
                 delay(1000L)
             }

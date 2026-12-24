@@ -34,6 +34,17 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew assembleDebug '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+      - name: Check 1.2.0 Room schema compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          schema="app/schemas/com.devxrohan.smusic.db.InternalDatabase/19.json"
+          # The 1.2.0 (versionCode 3) export is pinned by its Git blob ID.
+          test "$(git hash-object "$schema")" = "74712efe98d5c3f2a33cc42b920b761a8d24b0b6"
+          git diff --exit-code -- app/schemas
+          test -z "$(git ls-files --others --exclude-standard -- app/schemas)"
+          echo "PASS: Room schema 19 matches 1.2.0 and KSP emitted no schema changes."
+          echo "Room schema compatibility: version 19 unchanged from 1.2.0. On-device upgrade remains required." >> "$GITHUB_STEP_SUMMARY"
       - name: Verify debug APK identity and signature
         shell: bash
         run: |

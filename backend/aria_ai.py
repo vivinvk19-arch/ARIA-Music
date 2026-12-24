@@ -11,11 +11,21 @@ import urllib.error
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-KEY = os.environ["GEMINI_API_KEY"]
-TOKEN = os.environ["ARIA_ACCESS_TOKEN"]
-MODEL = os.environ["GEMINI_MODEL"]
-if not re.fullmatch(r"[!-~]{32,256}", TOKEN) or not re.fullmatch(r"[A-Za-z0-9._-]+", MODEL):
-    raise ValueError("Set a strong access token and a valid Gemini model")
+KEY = os.getenv("GEMINI_API_KEY", "")
+TOKEN = os.getenv("ARIA_ACCESS_TOKEN", "")
+MODEL = os.getenv("GEMINI_MODEL", "")
+
+def assistant_configured():
+    return bool(KEY and TOKEN and MODEL)
+
+# Google profile verification can be staged independently, without a Gemini project.
+# A partial configuration must fail closed, rather than silently using a missing token.
+if any((KEY, TOKEN, MODEL)) and (
+    not assistant_configured()
+    or not re.fullmatch(r"[!-~]{32,256}", TOKEN)
+    or not re.fullmatch(r"[A-Za-z0-9._-]+", MODEL)
+):
+    raise ValueError("Set all three Gemini settings with a strong access token and a valid model, or leave them all unset")
 LIMIT = deque()
 DAILY = deque()
 DAILY_MAX = max(1, min(100, int(os.getenv("ARIA_DAILY_LIMIT", "60"))))
@@ -37,10 +47,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def authorized(self):
-        return hmac.compare_digest(self.headers.get("Authorization", "").encode("utf-8"), ("Bearer " + TOKEN).encode("utf-8"))
+        return assistant_configured() and hmac.compare_digest(self.headers.get("Authorization", "").encode("utf-8"), ("Bearer " + TOKEN).encode("utf-8"))
 
     def do_GET(self):
         if self.path == "/session":
+            if not assistant_configured():
+                return self.reply(503, {"error": "AI assistant not configured"})
             return self.reply(200, {"authorized": True}) if self.authorized() else self.reply(401, {"error": "unauthorized"})
         self.reply(200 if self.path == "/health" else 404, {"status": "ok" if self.path == "/health" else "not found"})
 
@@ -57,6 +69,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {"error": "invalid request"})
         if self.path != "/assistant":
             return self.reply(404, {"error": "not found"})
+        if not assistant_configured():
+            return self.reply(503, {"error": "AI assistant not configured"})
         if not self.authorized():
             return self.reply(401, {"error": "unauthorized"})
         with LOCK:

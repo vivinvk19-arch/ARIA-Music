@@ -43,3 +43,6 @@ The versionCode 3 baseline commit (`af47e79b1bf3ae80d9f457ea154c27a33965de28`) a
 
 ## Verify update files before presenting Install
 The update manager now checks cached APKs and completed downloads for the expected package, version and current signing certificate before offering an Install button. A partial or wrong-signer cached file is treated as a new download candidate instead of a ready update. A completed download that fails verification reports an error. Verification runs off the UI thread; installation still independently copies the APK into private storage and rechecks it before launching the system installer. The on-device test must include a truncated download followed by retry and an appropriately signed upgrade.
+
+## Independent Google-only backend configuration
+The private HTTPS backend can now start without Gemini credentials, enabling OAuth staging without making model requests. Leave all three Gemini settings unset; partial Gemini configuration fails startup, and assistant requests return 503 without consuming quota. Google sign-in still requires the configured Web client, verified Google ID token and single-use nonce. Offline HTTP and startup tests cover this mode, but real OAuth setup, deployment and device tests remain owner-controlled.

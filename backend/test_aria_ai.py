@@ -5,6 +5,8 @@ import json
 import urllib.error
 import os
 import threading
+import subprocess
+import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -72,6 +74,36 @@ class PrivateBackendTest(unittest.TestCase):
             self.assertEqual(400, self.request("POST", "/google/verify", b'{"email":"user@example.test"}'))
             self.assertEqual(400, self.request("POST", "/google/verify", b'x'))
             self.assertEqual(400, self.request("POST", "/google/verify", b'x' * 16385))
+
+    def test_google_only_startup_and_no_assistant_access(self):
+        env = os.environ.copy()
+        for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "ARIA_ACCESS_TOKEN"):
+            env.pop(name, None)
+        process = subprocess.run(
+            [sys.executable, "-c", "import aria_ai; assert not aria_ai.assistant_configured()"],
+            env=env, capture_output=True, timeout=5
+        )
+        self.assertEqual(0, process.returncode)
+        env["GEMINI_MODEL"] = "test-model"
+        process = subprocess.run(
+            [sys.executable, "-c", "import aria_ai"], env=env, capture_output=True, timeout=5
+        )
+        self.assertNotEqual(0, process.returncode)
+        with patch.multiple(aria_ai, KEY="", TOKEN="", MODEL=""), patch.dict(
+            os.environ, {"ARIA_GOOGLE_WEB_CLIENT_ID": "test.apps.googleusercontent.com"}
+        ):
+            self.assertEqual(200, self.request("GET", "/health"))
+            self.assertEqual(503, self.request("GET", "/session"))
+            self.assertEqual(503, self.request("POST", "/assistant", b'{"prompt":"music"}', True))
+            self.assertEqual(200, self.request("POST", "/google/challenge", b"{}"))
+            nonce = self.last_payload["nonce"]
+            with patch.object(aria_ai.google_login, "google_claims", return_value={
+                "nonce": nonce, "email_verified": True, "sub": "stable-id", "email": "user@example.test"
+            }):
+                body = json.dumps({"nonce": nonce, "idToken": "fake-token"}).encode()
+                self.assertEqual(200, self.request("POST", "/google/verify", body))
+                self.assertEqual("stable-id", self.last_payload["subject"])
+            self.assertEqual(0, len(aria_ai.DAILY))
 
     def test_session_requires_authorization(self):
         self.assertEqual(401, self.request("GET", "/session"))

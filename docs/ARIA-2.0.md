@@ -11,3 +11,12 @@ Baseline 1.2.0 (versionCode 3). Keep application ID and original signing identit
 8. GitHub release checker with versionCode comparison, HTTPS, package/signature validation and user-confirmed installation. No silent install.
 ## Release gates
 Build and unit tests, migration test from 1.2.0, physical-device playback/background tests, offline and quota fallback, Tamil/English voice, OAuth and two-device restore, timer cancellation, update signature continuity. Preserve existing features and licensing. Only distribute permitted music sources. Free quotas are not guaranteed; disable paid billing by default where possible.
+
+## Stable GitHub update setup
+When `UPDATE_MANIFEST_URL` is unset, release builds check the configured repository's latest stable GitHub release. Debug previews do not use this fallback. Explicit custom manifest configuration remains authoritative. Drafts, prereleases and missing or ambiguous metadata are ignored.
+
+For a future verified production release, add one hidden marker to its release notes (example only, not authorization to publish):
+```html
+<!-- aria-update: {"versionCode":5,"versionName":"2.0.0","assetName":"ARIA.apk"} -->
+```
+Use the actual incremented Android versionCode and versionName, and upload the matching APK asset to that same GitHub release. Use an ordinary tag such as `v2.0.0`. The APK must retain the original application ID and signing identity; the installer still checks package, expected version and signer continuity and requires user confirmation. Verify installation on a real device before publishing. No release is created by the checker.

@@ -33,23 +33,44 @@ class UpdateChecker @Inject constructor() {
      * that the same as "nothing new to report" everywhere this is used.
      */
     suspend fun checkManifest(): AppManifest? = withContext(Dispatchers.IO) {
-        if (!UpdateTrustPolicy.isHttps(manifestUrl)) return@withContext null
         runCatching {
-            val connection = URL(manifestUrl).openConnection() as HttpURLConnection
+            // Explicit private/custom manifest configuration remains authoritative.
+            if (manifestUrl.isNotBlank()) {
+                if (!UpdateTrustPolicy.isHttps(manifestUrl)) return@runCatching null
+                json.decodeFromString(AppManifest.serializer(), readManifest(manifestUrl))
+            } else {
+                // Debug previews cannot install production-signed updates.
+                if (com.devxrohan.smusic.BuildConfig.DEBUG) return@runCatching null
+                val repo = com.devxrohan.smusic.BuildConfig.GITHUB_REPO
+                if (!GitHubUpdateManifestPolicy.validRepo(repo)) return@runCatching null
+                val body = readManifest("https://api.github.com/repos/$repo/releases/latest")
+                GitHubUpdateManifestPolicy.parse(repo, body)?.let { AppManifest(update = it) }
+            }
+        }.getOrNull()
+    }
+
+    private fun readManifest(url: String): String {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
             connection.instanceFollowRedirects = false
             connection.requestMethod = "GET"
-            // A stale CDN/proxy cache serving yesterday's manifest is
-            // exactly wrong for this: the whole point is "is there
-            // something newer right now".
             connection.setRequestProperty("Cache-Control", "no-cache")
+            connection.setRequestProperty("Accept", "application/json")
             connection.connectTimeout = 10_000
             connection.readTimeout = 10_000
-            connection.connect()
-
-            if (connection.responseCode !in 200..299) return@withContext null
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            json.decodeFromString(AppManifest.serializer(), body)
-        }.getOrNull()
+            check(connection.responseCode in 200..299)
+            return connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    require(output.size() + count <= GitHubUpdateManifestPolicy.MAX_BYTES)
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray().toString(Charsets.UTF_8)
+            }
+        } finally { connection.disconnect() }
     }
 
     /**

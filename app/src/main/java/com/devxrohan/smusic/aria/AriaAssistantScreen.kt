@@ -43,9 +43,14 @@ fun AriaAssistantScreen(nav: NavController) {
     var tamil by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val endpointPrefs = remember(context) { context.getSharedPreferences("aria_ai_settings", android.content.Context.MODE_PRIVATE) }
-    var endpoint by remember { mutableStateOf(endpointPrefs.getString("endpoint", "").orEmpty()) }
-    var verified by remember { mutableStateOf(false) }
+    val session by ariaAiSessionStore.sessions.collectAsState()
+    var endpoint by remember { mutableStateOf(session?.endpoint ?: endpointPrefs.getString("endpoint", "").orEmpty()) }
     var accessToken by remember { mutableStateOf("") }
+    val verified = session != null
+    fun disconnect() {
+        ariaAiSessionStore.clear()
+        accessToken = ""
+    }
     var showConfig by remember { mutableStateOf(false) }
     suspend fun catalogSearch(query: String): List<SongItem> {
         val provider = context.dataStore.getSuspend(MusicProviderKey, "YT")
@@ -77,15 +82,16 @@ fun AriaAssistantScreen(nav: NavController) {
                         }
                         var aiUnavailable = false
                         var aiError: String? = null
-                        val ai = if (verified && endpoint.isNotBlank() && accessToken.isNotBlank()) {
-                            try { AriaAiClient.ask(endpoint, accessToken, value) }
+                        val active = ariaAiSessionStore.current()
+                        val ai = if (active != null) {
+                            try { AriaAiClient.ask(active.endpoint, active.accessToken, value) }
                             catch (e: CancellationException) { throw e }
                             catch (e: AriaAiHttpException) {
                                 aiUnavailable = true
                                 aiError = when (e.statusCode) {
                                     429 -> "AI quota or rate limit reached."
                                     401, 403 -> {
-                                        verified = false
+                                        ariaAiSessionStore.clearIfCurrent(active)
                                         accessToken = ""
                                         "AI authorization expired. Reconnect in Gemini settings."
                                     }
@@ -144,24 +150,36 @@ fun AriaAssistantScreen(nav: NavController) {
         Text(if (verified) "Private AI backend connected" else "Local command assistant")
         TextButton(onClick = { showConfig = !showConfig }) { Text("Gemini connection") }
         if (showConfig) {
-            OutlinedTextField(endpoint, { endpoint = it; verified = false }, label = { Text("HTTPS backend URL") }, enabled = !busy, singleLine = true)
-            OutlinedTextField(accessToken, { accessToken = it; verified = false }, label = { Text("Private backend access token") }, enabled = !busy, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-            Text("Only the HTTPS address is saved. The private access token stays in memory for this session.")
+            OutlinedTextField(endpoint, { newValue ->
+                if (newValue != endpoint) {
+                    disconnect() // Never carry an access token to a different endpoint.
+                    endpoint = newValue
+                }
+            }, label = { Text("HTTPS backend URL") }, enabled = !busy, singleLine = true)
+            OutlinedTextField(accessToken, { newValue ->
+                if (session != null) disconnect()
+                accessToken = newValue
+            }, label = { Text("Private backend access token") },
+                placeholder = { if (verified) Text("Connected token hidden") },
+                enabled = !busy, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+            Text("Only the HTTPS address is saved. A verified access token stays in memory when you leave this screen, and is cleared on disconnect or when the app process ends.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = !busy, onClick = {
                     val normalized = AriaEndpointPolicy.normalize(endpoint)
-                    if (normalized == null || !AriaEndpointPolicy.validAccessToken(accessToken)) {
+                    val token = if (accessToken.isBlank() && session?.endpoint == normalized) session?.accessToken.orEmpty() else accessToken
+                    if (normalized == null || !AriaEndpointPolicy.validAccessToken(token)) {
                         status = "Enter a valid HTTPS backend URL and private access token."
                         return@Button
                     }
                     busy = true
                     scope.launch {
-                        verified = false
+                        ariaAiSessionStore.clear()
                         try {
-                            if (AriaAiClient.check(normalized, accessToken)) {
+                            if (AriaAiClient.check(normalized, token)) {
                                 endpoint = normalized
                                 endpointPrefs.edit().putString("endpoint", normalized).apply()
-                                verified = true
+                                ariaAiSessionStore.connect(normalized, token)
+                                accessToken = ""
                                 status = "Backend authorization verified. Gemini model availability is checked on your first request."
                             } else status = "Backend authorization failed."
                         } catch (e: CancellationException) { throw e }
@@ -170,7 +188,7 @@ fun AriaAssistantScreen(nav: NavController) {
                     }
                 }) { Text("Test connection") }
                 TextButton(enabled = !busy, onClick = {
-                    accessToken = ""; verified = false
+                    disconnect()
                     status = "AI disconnected. Basic music commands still work."
                 }) { Text("Disconnect") }
             }

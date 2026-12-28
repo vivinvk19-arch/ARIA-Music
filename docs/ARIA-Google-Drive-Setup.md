@@ -4,7 +4,7 @@ ARIA uses Google Play services AuthorizationClient, the Drive appDataFolder scop
 
 ## Developer setup
 1. In a Google Cloud project you control, enable the Google Drive API and configure Google Auth Platform consent. For a private test register your Google account as a test user.
-2. Register an Android OAuth client with the actual package ID and SHA-1 signing certificate fingerprint. Release package: com.devxrohan.smusic; debug package: com.devxrohan.smusic.debug. Use the **actual** signing certificate for each APK. CI-generated debug keys can vary; use a stable private test key for repeated device tests. Do not share the private signing key.
+2. Register an Android OAuth client with the actual package ID and SHA-1 signing certificate fingerprint. Release package: com.vivinkarthik.ariamusic; debug package: com.vivinkarthik.ariamusic.debug. Use the **actual** signing certificate for each APK. CI-generated debug keys can vary; use a stable private test key for repeated device tests. Do not share the private signing key.
 3. Request only the drive.appdata scope. Do not add client secrets to Android code. Docs: https://developers.google.com/identity/protocols/oauth2/resources/loopback-migration and https://developers.google.com/workspace/drive/api/guides/appdata.
 4. On the device, open Settings > Google Drive. Authorize the Google account and confirm the displayed account before backup.
 5. On a second device using the same app and OAuth project, authorize the same Google account, open Browse backups, preview a recent snapshot, restore missing playlists. Switch to a second account and verify that its Drive folder does not show the first account's backup.

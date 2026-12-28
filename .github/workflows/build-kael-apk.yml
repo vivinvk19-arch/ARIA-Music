@@ -64,7 +64,7 @@ jobs:
           for apk in "${apks[@]}"; do
             badging="$("$tools_dir/aapt" dump badging "$apk")"
             package_line="$(grep '^package:' <<< "$badging")"
-            grep -q "name='com.devxrohan.smusic.debug'" <<< "$package_line"
+            grep -q "name='com.vivinkarthik.ariamusic.debug'" <<< "$package_line"
             version="$(sed -n "s/.*versionCode='\([0-9][0-9]*\)'.*/\1/p" <<< "$package_line")"
             [[ "$version" =~ ^[0-9]+$ ]]
             (( version > 3 ))

@@ -34,8 +34,10 @@ private object GoogleLoginState {
     var profile by mutableStateOf<VerifiedProfile?>(null)
 }
 
+private class LoginResponseError(val code: Int) : Exception()
+
 private object GoogleLoginClient {
-    private val base = BuildConfig.ARIA_GOOGLE_LOGIN_BASE_URL.trimEnd('/')
+    private val base = BuildConfig.ARIA_GOOGLE_LOGIN_BASE_URL.trim().trimEnd('/')
     val clientId = BuildConfig.ARIA_GOOGLE_WEB_CLIENT_ID.trim()
     val configured: Boolean get() = runCatching {
         val uri = URI(base)
@@ -50,7 +52,7 @@ private object GoogleLoginClient {
         try {
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 15000
-            conn.readTimeout = 15000
+            conn.readTimeout = if (path == "/google/challenge") 60000 else 20000
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json")
@@ -58,7 +60,8 @@ private object GoogleLoginClient {
             val data = body.toString().toByteArray(Charsets.UTF_8)
             conn.setFixedLengthStreamingMode(data.size)
             conn.outputStream.use { it.write(data) }
-            check(conn.responseCode == 200)
+            val code = conn.responseCode
+            if (code != 200) throw LoginResponseError(code)
             val response = conn.inputStream.use { input ->
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(4096)
@@ -74,8 +77,19 @@ private object GoogleLoginClient {
         } finally { conn.disconnect() }
     }
 
-    suspend fun challenge(): String = post("/google/challenge", JSONObject()).getString("nonce")
+    // Only retry challenge acquisition. Verification consumes the nonce once.
+    suspend fun challenge(): String {
+        val response = try {
+            post("/google/challenge", JSONObject())
+        } catch (e: LoginResponseError) {
+            if (e.code !in listOf(502, 504)) throw e
+            kotlinx.coroutines.delay(1500)
+            post("/google/challenge", JSONObject())
+        }
+        return response.getString("nonce")
         .also { require(it.matches(Regex("[A-Za-z0-9_-]{43}"))) }
+
+    }
 
     suspend fun verify(nonce: String, token: String): VerifiedProfile {
         val result = post("/google/verify", JSONObject().put("nonce", nonce).put("idToken", token))
@@ -123,7 +137,22 @@ internal fun GoogleLoginPanel() {
                     GoogleLoginState.profile = GoogleLoginClient.verify(nonce, token)
                     status = "Google profile verified."
                 } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { status = "Sign-in could not be verified. Check configuration or try again." }
+                catch (e: Exception) {
+                    status = when (e) {
+                        is androidx.credentials.exceptions.GetCredentialCancellationException -> "Sign-in cancelled."
+                        is androidx.credentials.exceptions.NoCredentialException -> "No Google account available. Add an account in Android settings and retry."
+                        is LoginResponseError -> when (e.code) {
+                            401 -> "Verification failed or expired. Start sign-in again."
+                            429 -> "Too many attempts. Wait a minute before trying again."
+                            502, 503, 504 -> "ARIA sign-in service unavailable. Try again later."
+                            else -> "Sign-in service returned HTTP ${e.code}."
+                        }
+                        is java.net.SocketTimeoutException -> "Sign-in timed out. Please retry."
+                        is javax.net.ssl.SSLException -> "Secure connection failed. Check your phone’s date and time."
+                        is java.io.IOException -> "Cannot reach ARIA. Check your internet connection and retry."
+                        else -> "Google sign-in failed. Check Google Play services and this build’s OAuth setup."
+                    }
+                }
                 finally { busy = false }
             }
         }) { Text("Sign in with Google") }

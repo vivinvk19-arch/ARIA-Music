@@ -2,7 +2,7 @@ name: ARIA release bundle
 on:
   push:
     branches: [development/aria-2.0]
-    paths: [.github/workflows/aria-bundle.yml]
+    paths: [.github/workflows/aria-bundle.yml, app/build.gradle.kts]
   workflow_dispatch:
 permissions:
   contents: read
